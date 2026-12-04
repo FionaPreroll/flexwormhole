@@ -1,0 +1,21 @@
+Flexwormhole
+Copyright (C) 2026 Flexwormhole contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 only (GPL-3.0-only). See LICENSE.
+
+Reused code
+-----------
+From milestone 2 on, parts of crates/core are derived from wormhole-app/wormhole
+(https://github.com/wormhole-app/wormhole, commit 9b6c328d), which is licensed
+under the GNU GPL version 3 or (at your option) any later version. Those parts
+are distributed here under GPL-3.0-only. Their files keep the original
+copyright notices and name their origin.
+
+Notable dependencies
+--------------------
+- Slint (https://slint.dev), used under GPL-3.0-only.
+- magic-wormhole (https://crates.io/crates/magic-wormhole, from milestone 2),
+  licensed under EUPL-1.2, whose appendix lists the GNU GPLv3 as a compatible
+  licence.

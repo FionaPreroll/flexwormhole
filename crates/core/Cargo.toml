@@ -1,0 +1,10 @@
+[package]
+name = "flexwormhole-core"
+description = "Transfer logic for Flexwormhole (magic-wormhole file transfer)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
