@@ -18,6 +18,16 @@ abis=("$@")
 targets=()
 for abi in "${abis[@]}"; do targets+=(-t "$abi"); done
 
+# Slint compiles a small Java helper against android.jar. cargo-ndk exports
+# ANDROID_PLATFORM (our minSdk), whose platform is often not installed, so
+# point the build at the newest installed platform instead.
+if [ -z "${ANDROID_JAR:-}" ]; then
+    sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+    ANDROID_JAR="$(ls -d "$sdk"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -n 1)"
+    [ -n "$ANDROID_JAR" ] || { echo "No Android platform found in ANDROID_HOME ($sdk)" >&2; exit 1; }
+    export ANDROID_JAR
+fi
+
 cd "$root"
 rm -rf android/app/src/main/jniLibs
 cargo ndk "${targets[@]}" --platform 26 -o android/app/src/main/jniLibs \
