@@ -10,17 +10,17 @@ use async_tungstenite as _;
 use rustls as _;
 
 mod cancel;
+mod code;
 mod config;
 mod names;
 mod transfer;
 mod zip;
 
 pub use cancel::CancelToken;
+pub use code::{CODE_WORDS, CodeInput, complete_code, parse_code, transfer_uri};
 pub use config::ServerConfig;
 pub use names::{free_path, sanitize_filename};
-pub use transfer::{
-    Connection, Event, EventSink, Outcome, SendOptions, complete_code, receive, send, send_text,
-};
+pub use transfer::{Connection, Event, EventSink, Outcome, SendOptions, receive, send, send_text};
 
 /// Version of this crate, shown in the UI.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

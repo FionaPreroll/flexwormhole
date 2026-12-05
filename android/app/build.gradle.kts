@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // Packages the Rust library built by scripts/build-apk.sh (cargo-ndk puts it
-// into src/main/jniLibs). The app has no Java code of its own yet: its only
-// activity is android.app.NativeActivity, which loads libflexwormhole.so.
+// into src/main/jniLibs). MainActivity, a NativeActivity, loads
+// libflexwormhole.so; its Java code only adds what the NDK lacks (see
+// src/main/java).
 //
 // Release signing comes from environment variables, set by the snapshot
 // workflow from the "android-release" GitHub environment:

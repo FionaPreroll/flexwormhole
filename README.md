@@ -4,9 +4,34 @@ Send and receive files with the [magic-wormhole](https://magic-wormhole.readthed
 protocol on Android, built for TV boxes that have no system file picker and
 are driven by a remote control (D-pad).
 
-Written in Rust with [Slint](https://slint.dev). Status: **milestone 2**. The
-transfer core sends and receives files, folders and text, tested against the
-`wormhole` CLI, but the app's UI does not use it yet.
+Written in Rust with [Slint](https://slint.dev). Status: all planned
+features are in, but only the desktop build has been tested end to end so far;
+the Android side (storage access, share menu, camera, notification) still
+needs testing on real devices.
+
+## Features
+
+- **Built-in file browser** for internal storage, SD cards, USB drives and
+  the Download folder, so no system file picker is needed. Select files from
+  several folders, or send a whole folder (as a zip file). Needs "All files
+  access" (`MANAGE_EXTERNAL_STORAGE`); on boxes without that settings screen:
+  `adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow`
+- **Remote-friendly**: everything works with the D-pad, OK and Back, also with
+  a game controller; touch works too, in landscape and portrait.
+- **Receiving codes** with an on-screen keyboard and word suggestions, so a
+  few letters per word are enough; or with the system keyboard, by pasting,
+  or by scanning a QR code with the camera.
+- **QR code** shown next to each code (`wormhole-transfer:` link, as other
+  magic-wormhole apps use).
+- **Clipboard**: send the clipboard's text; received text goes into the
+  clipboard and can be saved as a file. Compatible with
+  `wormhole send --text` and `wormhole receive`.
+- **Share menu**: files, media and text shared from other apps are sent
+  right away. `wormhole-transfer:` links open the app and start receiving.
+- **Background transfers** with a progress notification (foreground
+  service), so a transfer goes on when the app is left.
+- Received files land in Download/ and never overwrite: a taken name gets a
+  number.
 
 ## Plan
 
@@ -14,15 +39,22 @@ transfer core sends and receives files, folders and text, tested against the
 2. Transfer core: port the magic-wormhole send/receive code from
    [wormhole-app/wormhole](https://github.com/wormhole-app/wormhole), plus
    text messages, tested against the `wormhole` CLI (done)
-3. Built-in file browser (internal storage, USB, SD) using "All files access"
-   (`MANAGE_EXTERNAL_STORAGE`), with an adb fallback for boxes that lack the
-   settings screen
-4. Send and receive by remote: code entry with word completion, code shown as
-   a QR code
-5. Clipboard as source and target (text messages), entry in Android's share
-   menu for files, media and text
-6. QR code scanning with the camera
-7. Foreground service for long transfers, maybe F-Droid
+3. Built-in file browser with "All files access" and adb fallback (done)
+4. Send and receive by remote: code entry with word completion, QR code
+   display (done)
+5. Clipboard as source and target, Android share menu (done)
+6. QR code scanning with the camera (done)
+7. Foreground service for long transfers (done)
+8. Testing on phones and TV boxes, then maybe F-Droid
+
+## Code layout
+
+- `crates/core`: transfers (magic-wormhole), codes, zip files, file names
+- `crates/app`: Slint UI (`ui/app.slint`), app logic (`src/app.rs`), D-pad
+  focus (`src/nav.rs`), file browser, QR codes, platform layer
+  (`src/platform/`, JNI calls into the Java side on Android)
+- `android/`: Gradle project; `MainActivity` (a NativeActivity) adds storage
+  access, shared files, camera frames and `TransferService`
 
 ## Try it on the desktop
 
@@ -31,7 +63,10 @@ cargo run -p flexwormhole-app
 ```
 
 Arrow keys move the focus, Enter selects, Escape works like the remote's Back
-button.
+button. `cargo run -p flexwormhole-app -- FILE...` or `-- --text TEXT` acts
+like sharing from another app, `-- --open wormhole-transfer:CODE` like opening
+a link. `FLEXWORMHOLE_RENDEZVOUS` and `FLEXWORMHOLE_TRANSIT` select other
+servers, `FLEXWORMHOLE_DOWNLOADS` the folder for received files.
 
 ## Try the transfer core
 

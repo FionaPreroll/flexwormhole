@@ -42,6 +42,8 @@ impl Dir {
 pub enum Axis {
     Vertical,
     Horizontal,
+    /// Rows of this many items, filled left to right, e.g. a keyboard.
+    Grid(usize),
 }
 
 pub type RegionId = usize;
@@ -109,6 +111,11 @@ impl FocusNav {
         r.index = r.index.min(len.saturating_sub(1));
     }
 
+    /// Number of items in a region.
+    pub fn len(&self, region: RegionId) -> usize {
+        self.regions[region].len
+    }
+
     /// The focused region and the index of the focused item in it.
     pub fn focused(&self) -> (RegionId, usize) {
         (self.current, self.regions[self.current].index)
@@ -140,6 +147,22 @@ impl FocusNav {
     pub fn move_focus(&mut self, dir: Dir) -> bool {
         let r = &mut self.regions[self.current];
         let forward = matches!(dir, Dir::Down | Dir::Right);
+        if let Axis::Grid(cols) = r.axis {
+            let cols = cols.max(1);
+            let (row, col) = (r.index / cols, r.index % cols);
+            let target = match dir {
+                Dir::Left if col > 0 => Some(r.index - 1),
+                Dir::Right if col + 1 < cols && r.index + 1 < r.len => Some(r.index + 1),
+                Dir::Up if row > 0 => Some(r.index - cols),
+                // From the last full row into a shorter one: its last item.
+                Dir::Down if (row + 1) * cols < r.len => Some((r.index + cols).min(r.len - 1)),
+                _ => None,
+            };
+            if let Some(index) = target {
+                r.index = index;
+                return true;
+            }
+        }
         let along = matches!(
             (r.axis, dir),
             (Axis::Vertical, Dir::Up | Dir::Down) | (Axis::Horizontal, Dir::Left | Dir::Right)
@@ -262,6 +285,30 @@ mod tests {
         assert!(nav.move_focus(Dir::Right));
         assert_eq!(nav.focused(), (side, 2));
         assert!(!nav.move_focus(Dir::Right));
+    }
+
+    #[test]
+    fn grid_moves_in_rows_and_columns() {
+        let mut nav = FocusNav::new();
+        // 3 columns, 7 items: rows 0-2, 3-5, 6.
+        let grid = nav.add_region(7, Axis::Grid(3));
+        let below = nav.add_region(1, Axis::Horizontal);
+        nav.link(grid, Dir::Down, below);
+        assert!(nav.move_focus(Dir::Right));
+        assert!(nav.move_focus(Dir::Right));
+        assert_eq!(nav.focused(), (grid, 2));
+        assert!(!nav.move_focus(Dir::Right));
+        assert!(nav.move_focus(Dir::Down));
+        assert_eq!(nav.focused(), (grid, 5));
+        assert!(nav.move_focus(Dir::Down));
+        assert_eq!(nav.focused(), (grid, 6));
+        assert!(nav.move_focus(Dir::Down));
+        assert_eq!(nav.focused(), (below, 0));
+        assert!(nav.move_focus(Dir::Up));
+        assert_eq!(nav.focused(), (grid, 6));
+        assert!(nav.move_focus(Dir::Up));
+        assert_eq!(nav.focused(), (grid, 3));
+        assert!(!nav.move_focus(Dir::Left));
     }
 
     #[test]

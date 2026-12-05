@@ -1,23 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// Milestone 1 prototype: checks that D-pad navigation works on a TV box.
+// Flexwormhole UI, built for a TV remote (D-pad) as well as touch.
 // Keyboard focus stays on the root FocusScope; the "virtual" focus lives in
-// the Nav global and is driven from Rust (src/nav.rs).
-
-import { ListView } from "std-widgets.slint";
+// the Nav global and is driven from Rust (src/nav.rs). All data comes from
+// the Data global, which Rust fills (src/app.rs).
 
 export struct FileEntry {
     name: string,
     detail: string,
-    is-dir: bool,
+    // 0 volume, 1 parent folder, 2 folder, 3 file
+    kind: int,
     selected: bool,
 }
 
+export struct SettingItem {
+    title: string,
+    detail: string,
+}
+
 export global Nav {
-    // Region ids, must match the order of add_region() in lib.rs.
+    // Region ids, must match the constants in src/app.rs.
     out property <int> sidebar: 0;
     out property <int> files: 1;
-    out property <int> actions: 2;
+    out property <int> send-actions: 2;
+    out property <int> access: 3;
+    out property <int> code: 4;
+    out property <int> suggest: 5;
+    out property <int> keys: 6;
+    out property <int> recv-actions: 7;
+    out property <int> settings: 8;
+    out property <int> transfer-actions: 9;
+    out property <int> scan-actions: 10;
 
     in property <int> region;
     in property <int> index;
@@ -28,6 +41,62 @@ export global Nav {
     callback clicked(int /* region */, int /* index */);
 }
 
+export global Data {
+    // 0 send, 1 receive, 2 settings, 3 transfer, 4 QR scanner
+    in property <int> page;
+    in property <string> version;
+    in property <string> status;
+    // Short message shown over the UI for a few seconds; empty hides it.
+    in property <string> toast;
+
+    // Send page
+    in property <string> location;
+    in property <[FileEntry]> files;
+    in property <[string]> send-actions;
+    in property <bool> access-missing;
+    in property <[string]> access-actions;
+    in property <string> access-hint;
+
+    // Receive page
+    in-out property <string> code;
+    in property <[string]> suggestions;
+    in property <[string]> keys;
+    in property <[string]> recv-actions;
+    in property <string> receive-dir;
+    // Incremented to put the keyboard focus into the code field.
+    in property <int> code-focus-request;
+
+    // Settings page
+    in property <[SettingItem]> settings;
+
+    // Transfer page
+    in property <string> t-title;
+    in property <string> t-code;
+    in property <image> t-qr;
+    in property <string> t-detail;
+    in property <string> t-status;
+    // 0..1, or -1 to hide the bar
+    in property <float> t-progress: -1;
+    in property <string> t-text;
+    in property <bool> t-failed;
+    in property <[string]> t-actions;
+
+    // QR scanner page
+    in property <image> scan-image;
+    in property <string> scan-status;
+    in property <[string]> scan-actions;
+
+    // The code field was edited by typing (not by Rust).
+    callback code-edited();
+    // Enter in the code field.
+    callback code-accepted();
+    // The code field gained or lost the keyboard focus.
+    callback code-focus(bool);
+    // Arrow key or Back in the code field: give the focus back to the
+    // D-pad navigation. 0 up, 1 down, -1 none.
+    callback code-exit(int);
+}
+
 global Theme {
     out property <color> background: #101418;
     out property <color> surface: #1c232b;
@@ -35,6 +104,8 @@ global Theme {
     out property <color> text: #e8edf2;
     out property <color> text-dim: #9aa7b4;
     out property <color> accent: #5ab0ff;
+    out property <color> warning: #ffb45a;
+    out property <color> error: #ff7a7a;
     out property <length> focus-ring: 4px;
     // TV overscan-safe margin (5% of 1280x720).
     out property <length> safe-x: 48px;
@@ -61,103 +132,483 @@ component Focusable inherits Rectangle {
 
 component TvButton inherits Focusable {
     in property <string> text;
-    height: 64px;
+    in property <length> font-size: 22px;
+    min-height: 56px;
+    max-height: 64px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
     Text {
+        x: 8px;
+        width: parent.width - 16px;
         text: root.text;
         color: Theme.text;
-        font-size: 24px;
+        font-size: root.font-size;
         horizontal-alignment: center;
         vertical-alignment: center;
+        overflow: elide;
     }
 }
 
-// The three main actions, stacked in landscape and side by side in portrait.
+component ButtonRow inherits HorizontalLayout {
+    in property <int> region;
+    in property <[string]> labels;
+    in property <length> font-size: 22px;
+    spacing: 10px;
+    vertical-stretch: 0;
+    for label[i] in root.labels: TvButton {
+        region: root.region;
+        idx: i;
+        text: label;
+        font-size: root.font-size;
+    }
+}
+
 component SideColumn inherits VerticalLayout {
     spacing: 12px;
     alignment: start;
-    TvButton { region: Nav.sidebar; idx: 0; text: @tr("Senden"); }
-    TvButton { region: Nav.sidebar; idx: 1; text: @tr("Empfangen"); }
-    TvButton { region: Nav.sidebar; idx: 2; text: @tr("Einstellungen"); }
+    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; horizontal-stretch: 0; }
+    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; horizontal-stretch: 0; }
+    TvButton { region: Nav.sidebar; idx: 2; text: "Einstellungen"; horizontal-stretch: 0; }
 }
 
 component SideRow inherits HorizontalLayout {
     spacing: 8px;
-    TvButton { region: Nav.sidebar; idx: 0; text: @tr("Senden"); }
-    TvButton { region: Nav.sidebar; idx: 1; text: @tr("Empfangen"); }
-    TvButton { region: Nav.sidebar; idx: 2; text: @tr("Optionen"); }
+    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; font-size: 18px; }
+    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; font-size: 18px; }
+    TvButton { region: Nav.sidebar; idx: 2; text: "Optionen"; font-size: 18px; }
 }
 
-component FileList inherits ListView {
-    in property <[FileEntry]> files;
-    property <length> row-height: 64px;
+// A list of focusable rows that scrolls the focused row into view.
+component FocusList inherits Flickable {
+    in property <int> region;
+    in property <int> count;
+    in property <length> row-height: 64px;
     property <length> row-pitch: self.row-height + 8px;
-    property <int> focus-row: Nav.region == Nav.files ? Nav.index : -1;
+    property <int> focus-row: Nav.region == root.region ? Nav.index : -1;
+    vertical-stretch: 1;
+    min-height: 120px;
 
-    // Keep the focused row visible while scrolling with the D-pad.
+    content-height: root.count * root.row-pitch;
     changed focus-row => {
         if (self.focus-row >= 0) {
             if (self.focus-row * self.row-pitch + self.content-y < 0) {
                 self.content-y = -self.focus-row * self.row-pitch;
             }
-            if ((self.focus-row + 1) * self.row-pitch + self.content-y > self.visible-height) {
-                self.content-y = self.visible-height - (self.focus-row + 1) * self.row-pitch;
+            if ((self.focus-row + 1) * self.row-pitch + self.content-y > self.height) {
+                self.content-y = self.height - (self.focus-row + 1) * self.row-pitch;
             }
         }
     }
+    @children
+}
 
-    for file[i] in root.files: Rectangle {
-        height: root.row-pitch;
-        Focusable {
-            y: 4px;
-            height: root.row-height;
-            region: Nav.files;
-            idx: i;
-            HorizontalLayout {
-                padding-left: 20px;
-                padding-right: 20px;
-                spacing: 16px;
-                Text {
-                    width: 36px;
-                    text: file.selected ? "✓" : (file.is-dir ? "▸" : "·");
-                    color: file.selected ? Theme.accent : Theme.text-dim;
-                    font-size: 26px;
-                    vertical-alignment: center;
-                }
+component FileList inherits FocusList {
+    in property <bool> narrow;
+    region: Nav.files;
+    count: Data.files.length;
+    row-height: root.narrow ? 56px : 64px;
+
+    for file[i] in Data.files: Focusable {
+        y: i * (root.row-height + 8px) + 4px;
+        height: root.row-height;
+        width: root.width;
+        region: Nav.files;
+        idx: i;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            Text {
+                width: 32px;
+                text: file.selected ? "✓"
+                    : file.kind == 0 ? "■"
+                    : file.kind == 1 ? "↑"
+                    : file.kind == 2 ? "▸" : "·";
+                color: file.selected ? Theme.accent : Theme.text-dim;
+                font-size: 24px;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
                 Text {
                     text: file.name;
-                    color: Theme.text;
-                    font-size: 22px;
-                    vertical-alignment: center;
+                    color: file.selected ? Theme.accent : Theme.text;
+                    font-size: root.narrow ? 18px : 22px;
                     overflow: elide;
                 }
-                Text {
+                if file.kind == 0: Text {
                     text: file.detail;
                     color: Theme.text-dim;
-                    font-size: 18px;
-                    horizontal-alignment: right;
-                    vertical-alignment: center;
+                    font-size: 14px;
+                    overflow: elide;
                 }
+            }
+            if file.kind == 3: Text {
+                text: file.detail;
+                color: Theme.text-dim;
+                font-size: root.narrow ? 14px : 18px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
             }
         }
     }
 }
 
-component ActionRow inherits HorizontalLayout {
-    in property <int> selected-count;
+component SendPage inherits VerticalLayout {
+    in property <bool> narrow;
     spacing: 12px;
-    TvButton { region: Nav.actions; idx: 0; text: @tr("Auswahl aufheben"); }
-    TvButton { region: Nav.actions; idx: 1; text: @tr("Senden ({})", root.selected-count); }
+
+    if Data.access-missing: Rectangle {
+        border-radius: 10px;
+        background: Theme.surface;
+        border-width: 2px;
+        border-color: Theme.warning;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+            Text {
+                text: "Für die Dateiauswahl braucht Flexwormhole Zugriff auf alle Dateien.";
+                color: Theme.text;
+                font-size: root.narrow ? 16px : 20px;
+                wrap: word-wrap;
+            }
+            Text {
+                text: Data.access-hint;
+                color: Theme.text-dim;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+            ButtonRow {
+                region: Nav.access;
+                labels: Data.access-actions;
+                font-size: root.narrow ? 16px : 20px;
+            }
+        }
+    }
+
+    Text {
+        text: Data.location;
+        color: Theme.text-dim;
+        font-size: root.narrow ? 14px : 18px;
+        overflow: elide;
+    }
+    FileList {
+        narrow: root.narrow;
+        vertical-stretch: 1;
+    }
+    ButtonRow {
+        region: Nav.send-actions;
+        labels: Data.send-actions;
+        font-size: root.narrow ? 15px : 20px;
+    }
+}
+
+component CodeField inherits Focusable {
+    in property <bool> narrow;
+    region: Nav.code;
+    idx: 0;
+    height: root.narrow ? 60px : 72px;
+    property <int> focus-request: Data.code-focus-request;
+    changed focus-request => { input.focus(); }
+
+    input := TextInput {
+        x: 20px;
+        width: parent.width - 40px;
+        height: parent.height;
+        text <=> Data.code;
+        color: Theme.text;
+        font-size: root.narrow ? 24px : 32px;
+        vertical-alignment: center;
+        single-line: true;
+        input-type: text;
+        edited => { Data.code-edited(); }
+        accepted => { Data.code-accepted(); }
+        changed has-focus => { Data.code-focus(self.has-focus); }
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow) { Data.code-exit(0); return accept; }
+            if (event.text == Key.DownArrow) { Data.code-exit(1); return accept; }
+            if (event.text == Key.Escape || event.text == Key.Back) {
+                Data.code-exit(-1);
+                return accept;
+            }
+            reject
+        }
+    }
+    if Data.code == "" && !input.has-focus: Text {
+        x: 20px;
+        text: "z. B. 7-guitarist-revenge";
+        color: Theme.text-dim;
+        font-size: root.narrow ? 20px : 26px;
+        vertical-alignment: center;
+        height: parent.height;
+    }
+}
+
+component Keyboard inherits Rectangle {
+    property <int> columns: 10;
+    property <length> gap: 8px;
+    property <length> key-width: (self.width - (self.columns - 1) * self.gap) / self.columns;
+    property <length> key-height: 52px;
+    height: Math.ceil(Data.keys.length / self.columns) * (self.key-height + self.gap) - self.gap;
+
+    for key[i] in Data.keys: Focusable {
+        x: Math.mod(i, root.columns) * (root.key-width + root.gap);
+        y: Math.floor(i / root.columns) * (root.key-height + root.gap);
+        width: root.key-width;
+        height: root.key-height;
+        region: Nav.keys;
+        idx: i;
+        Text {
+            text: key;
+            color: Theme.text;
+            font-size: 24px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component ReceivePage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 12px;
+    alignment: start;
+
+    Text {
+        text: "Code vom anderen Gerät:";
+        color: Theme.text-dim;
+        font-size: root.narrow ? 16px : 20px;
+    }
+    CodeField { narrow: root.narrow; }
+    HorizontalLayout {
+        spacing: 8px;
+        height: 48px;
+        if Data.suggestions.length == 0: Text {
+            text: Data.code == "" ? "Erst die Zahl, dann die Wörter; Vorschläge erscheinen beim Tippen."
+                : "Weiter tippen für Vorschläge.";
+            color: Theme.text-dim;
+            font-size: 16px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        for word[i] in Data.suggestions: TvButton {
+            region: Nav.suggest;
+            idx: i;
+            text: word;
+            font-size: 18px;
+            min-height: 48px;
+            min-width: 110px;
+            horizontal-stretch: 0;
+        }
+        if Data.suggestions.length > 0: Rectangle { horizontal-stretch: 1; }
+    }
+    if !root.narrow: Keyboard { }
+    ButtonRow {
+        region: Nav.recv-actions;
+        labels: Data.recv-actions;
+        font-size: root.narrow ? 15px : 20px;
+    }
+    Text {
+        text: "Dateien werden gespeichert in " + Data.receive-dir;
+        color: Theme.text-dim;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+}
+
+component SettingsPage inherits FocusList {
+    region: Nav.settings;
+    count: Data.settings.length;
+    row-height: 80px;
+
+    for item[i] in Data.settings: Focusable {
+        y: i * (root.row-height + 8px) + 4px;
+        height: root.row-height;
+        width: root.width;
+        region: Nav.settings;
+        idx: i;
+        VerticalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            alignment: center;
+            Text {
+                text: item.title;
+                color: Theme.text;
+                font-size: 20px;
+                overflow: elide;
+            }
+            Text {
+                text: item.detail;
+                color: Theme.text-dim;
+                font-size: 15px;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+component ProgressBar inherits Rectangle {
+    in property <float> value;
+    height: 14px;
+    border-radius: 7px;
+    background: Theme.surface;
+    Rectangle {
+        x: 0px;
+        width: parent.width * clamp(root.value, 0, 1);
+        border-radius: 7px;
+        background: Theme.accent;
+    }
+}
+
+component TransferPage inherits VerticalLayout {
+    in property <bool> narrow;
+    property <length> qr-size: root.narrow ? min(root.width, 260px) : 300px;
+    spacing: 14px;
+
+    Text {
+        text: Data.t-title;
+        color: Theme.text;
+        font-size: root.narrow ? 24px : 30px;
+        font-weight: 700;
+        wrap: word-wrap;
+    }
+    if Data.t-code != "" && !root.narrow: HorizontalLayout {
+        spacing: 28px;
+        alignment: start;
+        Rectangle {
+            width: root.qr-size;
+            height: root.qr-size;
+            background: white;
+            border-radius: 6px;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: Data.t-qr;
+                image-rendering: pixelated;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 10px;
+            Text { text: "Code:"; color: Theme.text-dim; font-size: 20px; }
+            Text {
+                text: Data.t-code;
+                color: Theme.accent;
+                font-size: 44px;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Auf dem anderen Gerät eingeben oder den QR-Code scannen.";
+                color: Theme.text-dim;
+                font-size: 18px;
+                wrap: word-wrap;
+            }
+        }
+    }
+    if Data.t-code != "" && root.narrow: VerticalLayout {
+        spacing: 8px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: root.qr-size;
+                height: root.qr-size;
+                background: white;
+                border-radius: 6px;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: Data.t-qr;
+                    image-rendering: pixelated;
+                }
+            }
+        }
+        Text {
+            text: Data.t-code;
+            color: Theme.accent;
+            font-size: 30px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    Text {
+        text: Data.t-detail;
+        color: Theme.text;
+        font-size: root.narrow ? 16px : 20px;
+        wrap: word-wrap;
+    }
+    if Data.t-progress >= 0: ProgressBar { value: Data.t-progress; }
+    Text {
+        text: Data.t-status;
+        color: Data.t-failed ? Theme.error : Theme.text-dim;
+        font-size: root.narrow ? 16px : 20px;
+        wrap: word-wrap;
+    }
+    if Data.t-text != "": Rectangle {
+        vertical-stretch: 1;
+        border-radius: 10px;
+        background: Theme.surface;
+        clip: true;
+        Text {
+            x: 14px;
+            y: 12px;
+            width: parent.width - 28px;
+            text: Data.t-text;
+            color: Theme.text;
+            font-size: 16px;
+            wrap: word-wrap;
+        }
+    }
+    if Data.t-text == "": Rectangle { vertical-stretch: 1; }
+    ButtonRow {
+        region: Nav.transfer-actions;
+        labels: Data.t-actions;
+        font-size: root.narrow ? 16px : 20px;
+    }
+}
+
+component ScanPage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 12px;
+    Rectangle {
+        vertical-stretch: 1;
+        background: black;
+        border-radius: 10px;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: Data.scan-image;
+            image-fit: contain;
+        }
+    }
+    Text {
+        text: Data.scan-status;
+        color: Theme.text-dim;
+        font-size: root.narrow ? 16px : 20px;
+        wrap: word-wrap;
+    }
+    ButtonRow {
+        region: Nav.scan-actions;
+        labels: Data.scan-actions;
+    }
+}
+
+component PageContent inherits Rectangle {
+    in property <bool> narrow;
+    if Data.page == 0: SendPage { narrow: root.narrow; width: parent.width; height: parent.height; }
+    if Data.page == 1: ReceivePage { narrow: root.narrow; width: parent.width; height: parent.height; }
+    if Data.page == 2: SettingsPage { width: parent.width; height: parent.height; }
+    if Data.page == 3: TransferPage { narrow: root.narrow; width: parent.width; height: parent.height; }
+    if Data.page == 4: ScanPage { narrow: root.narrow; width: parent.width; height: parent.height; }
 }
 
 export component AppWindow inherits Window {
-    in property <string> version;
-    in property <[FileEntry]> files;
-    in property <string> status;
-    in property <int> selected-count;
-    // Short message shown over the UI for a few seconds; empty hides it.
-    in property <string> toast;
     // Portrait phones and small windows stack the layout vertically.
     out property <bool> narrow: self.width < 720px;
+    property <bool> show-sidebar: Data.page <= 2;
 
     // D-pad: 0 up, 1 down, 2 left, 3 right.
     // Arrow keys are always accepted, so focus never leaves the app.
@@ -166,11 +617,36 @@ export component AppWindow inherits Window {
     // Returns false if the app should let the system handle Back.
     callback back() -> bool;
 
+    // Clipboard through a hidden text field, so that it works with Slint's
+    // own clipboard support on Android and on the desktop.
+    public function copy-text(text: string) {
+        clip.text = text;
+        clip.select-all();
+        clip.copy();
+        clip.text = "";
+    }
+    public function paste-text() -> string {
+        clip.text = "";
+        clip.paste();
+        return clip.text;
+    }
+    // Takes the keyboard focus back from the code field.
+    public function focus-navigation() {
+        keys.focus();
+    }
+
     title: "Flexwormhole";
     preferred-width: 1280px;
     preferred-height: 720px;
     background: Theme.background;
     forward-focus: keys;
+
+    clip := TextInput {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        single-line: false;
+    }
 
     keys := FocusScope {
         init => { self.focus(); }
@@ -196,26 +672,24 @@ export component AppWindow inherits Window {
             y: 0px;
             width: parent.width;
             height: parent.height;
-            padding-left: root.narrow ? 16px : Theme.safe-x;
-            padding-right: root.narrow ? 16px : Theme.safe-x;
-            padding-top: root.narrow ? 16px : Theme.safe-y;
-            padding-bottom: root.narrow ? 16px : Theme.safe-y;
-            spacing: root.narrow ? 12px : 16px;
+            padding-left: root.narrow ? 14px : Theme.safe-x;
+            padding-right: root.narrow ? 14px : Theme.safe-x;
+            padding-top: root.narrow ? 14px : Theme.safe-y;
+            padding-bottom: root.narrow ? 14px : Theme.safe-y;
+            spacing: root.narrow ? 10px : 16px;
 
             HorizontalLayout {
                 vertical-stretch: 0;
                 Text {
                     text: "Flexwormhole";
                     color: Theme.text;
-                    font-size: root.narrow ? 28px : 34px;
+                    font-size: root.narrow ? 26px : 32px;
                     font-weight: 700;
                 }
                 Text {
-                    text: root.narrow
-                        ? root.version
-                        : @tr("Version {}  ·  Pfeiltasten, OK, Zurück", root.version);
+                    text: Data.version;
                     color: Theme.text-dim;
-                    font-size: 18px;
+                    font-size: 16px;
                     horizontal-alignment: right;
                     vertical-alignment: center;
                 }
@@ -224,49 +698,38 @@ export component AppWindow inherits Window {
             if !root.narrow: HorizontalLayout {
                 vertical-stretch: 1;
                 spacing: 24px;
-                SideColumn { width: 280px; }
-                VerticalLayout {
-                    spacing: 12px;
-                    FileList { files: root.files; }
-                    ActionRow {
-                        vertical-stretch: 0;
-                        selected-count: root.selected-count;
-                    }
-                }
+                if root.show-sidebar: SideColumn { width: 260px; }
+                PageContent { narrow: false; }
             }
 
             if root.narrow: VerticalLayout {
                 vertical-stretch: 1;
-                spacing: 12px;
-                SideRow { vertical-stretch: 0; }
-                FileList { files: root.files; }
-                ActionRow {
-                    vertical-stretch: 0;
-                    selected-count: root.selected-count;
-                }
+                spacing: 10px;
+                if root.show-sidebar: SideRow { vertical-stretch: 0; }
+                PageContent { narrow: true; vertical-stretch: 1; }
             }
 
-            Text {
+            if Data.status != "": Text {
                 vertical-stretch: 0;
-                text: root.status;
+                text: Data.status;
                 color: Theme.text-dim;
-                font-size: 18px;
-                wrap: word-wrap;
+                font-size: 16px;
+                overflow: elide;
             }
         }
 
-        if root.toast != "": Rectangle {
+        if Data.toast != "": Rectangle {
             x: (parent.width - self.width) / 2;
-            y: parent.height - self.height - (root.narrow ? 96px : 120px);
+            y: parent.height - self.height - (root.narrow ? 96px : 110px);
             width: min(parent.width - 32px, toast-text.preferred-width + 48px);
             height: toast-text.preferred-height + 28px;
             border-radius: 12px;
             background: Theme.accent;
             toast-text := Text {
                 width: parent.width - 48px;
-                text: root.toast;
+                text: Data.toast;
                 color: Theme.background;
-                font-size: 22px;
+                font-size: 20px;
                 font-weight: 600;
                 wrap: word-wrap;
                 horizontal-alignment: center;
