@@ -19,6 +19,17 @@ const ROWS: [&[&str]; 4] = [
     &["z", "x", "c", "v", "b", "n", "m"],
 ];
 
+/// Layout for server addresses: the code layout plus the characters of a
+/// URL.
+const URL_ROWS: [&[&str]; 4] = [
+    &[
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", BACKSPACE,
+    ],
+    &["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "/"],
+    &["a", "s", "d", "f", "g", "h", "j", "k", "l", ":"],
+    &["z", "x", "c", "v", "b", "n", "m", ".", "_"],
+];
+
 /// Width of a keyboard row in key units; dash and backspace take 1.5.
 pub const ROW_UNITS: f32 = 13.0;
 
@@ -31,10 +42,31 @@ pub struct Key {
     pub width: f32,
 }
 
-/// All keys, row by row; their order is the focus index.
+/// All keys of the code keyboard, row by row; their order is the focus
+/// index.
 pub fn keys() -> Vec<Key> {
+    layout(&ROWS)
+}
+
+/// The keyboard for server addresses.
+pub fn url_keys() -> Vec<Key> {
+    layout(&URL_ROWS)
+}
+
+/// Applies an on-screen key to free text, such as an address.
+pub fn press_plain(text: &str, key: &str) -> String {
+    let mut text = text.to_string();
+    if key == BACKSPACE {
+        text.pop();
+    } else {
+        text.push_str(key);
+    }
+    text
+}
+
+fn layout(rows: &[&[&'static str]]) -> Vec<Key> {
     let mut keys = Vec::new();
-    for (row, labels) in ROWS.iter().enumerate() {
+    for (row, labels) in rows.iter().enumerate() {
         let width = |l: &str| if l == "-" || l == BACKSPACE { 1.5 } else { 1.0 };
         let total: f32 = labels.iter().map(|l| width(l)).sum();
         // Shorter rows are centred, like on a real keyboard.
@@ -136,6 +168,23 @@ pub fn last_word(suggestion: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn url_keyboard() {
+        let keys = url_keys();
+        for label in [":", "/", ".", "_", "-"] {
+            assert!(keys.iter().any(|k| k.label == label), "{label}");
+        }
+        assert!(
+            keys.iter()
+                .all(|k| k.x >= 0.0 && k.x + k.width <= ROW_UNITS)
+        );
+        let mut t = String::new();
+        for k in ["w", "s", ":", "/", "/", "x", BACKSPACE] {
+            t = press_plain(&t, k);
+        }
+        assert_eq!(t, "ws://");
+    }
 
     #[test]
     fn typing_a_code() {

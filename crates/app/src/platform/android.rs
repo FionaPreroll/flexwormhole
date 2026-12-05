@@ -149,6 +149,27 @@ pub fn download_dir() -> PathBuf {
         .unwrap_or_else(|| "/storage/emulated/0/Download".into())
 }
 
+pub fn config_dir() -> PathBuf {
+    call_string("filesDir", jni_str!("filesDir"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| cache_dir().join("config"))
+}
+
+/// Opens a web page in the browser; false if there is no browser.
+pub fn open_url(url: &str) -> bool {
+    with_activity("openUrl", |env, a| {
+        let arg = JString::new(env, url)?;
+        env.call_method(
+            a,
+            jni_str!("openUrl"),
+            jni_sig!("(Ljava/lang/String;)Z"),
+            &[JValue::Object(&arg)],
+        )?
+        .z()
+    })
+    .unwrap_or(false)
+}
+
 pub fn cache_dir() -> PathBuf {
     call_string("cacheDir", jni_str!("cacheDir"))
         .map(PathBuf::from)

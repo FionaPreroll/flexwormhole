@@ -211,6 +211,22 @@ public class MainActivity extends NativeActivity {
                 .getAbsolutePath();
     }
 
+    /** The app's private folder for settings. */
+    public String filesDir() {
+        return getFilesDir().getAbsolutePath();
+    }
+
+    /**
+     * Opens a web page in the browser. Returns false if there is none, as
+     * on many TV boxes; the app then shows the address as a QR code.
+     */
+    public boolean openUrl(String url) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return launch(intent);
+    }
+
     /** A folder for temporary files, e.g. zip files being sent. */
     public String cacheDir() {
         return getCacheDir().getAbsolutePath();

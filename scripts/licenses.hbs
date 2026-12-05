@@ -1,0 +1,14 @@
+Flexwormhole enthält diese Rust-Bibliotheken (Name, Version, Lizenz). Die vollständigen Lizenztexte folgen ab der nächsten Seite.
+This app includes these Rust libraries (name, version, licence). The full licence texts follow from the next page on.
+
+{{#each crates}}{{{package.name}}} {{package.version}}: {{{license}}}
+{{/each}}
+{{#each licenses}}
+==============================================================================
+{{{name}}} ({{id}})
+Verwendet von / used by:
+{{#each used_by}}  {{{crate.name}}} {{crate.version}}{{#if crate.repository}} ({{{crate.repository}}}){{/if}}
+{{/each}}
+------------------------------------------------------------------------------
+{{{text}}}
+{{/each}}

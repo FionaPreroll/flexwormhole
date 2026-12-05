@@ -21,7 +21,8 @@ use crate::jobs::{self, Job, Update};
 use crate::nav::{Axis, Dir, FocusNav, RegionId};
 use crate::platform::{self, CameraState, Shared};
 use crate::qr;
-use crate::{AppWindow, Data, FileEntry, KeyCap, Nav, SettingItem};
+use crate::settings::{self, Settings};
+use crate::{AppWindow, Data, FileEntry, KeyCap, Nav, SettingRow};
 
 // Must match the region ids in the Nav global of ui/app.slint.
 const SIDEBAR: RegionId = 0;
@@ -35,6 +36,21 @@ const RECV_ACTIONS: RegionId = 7;
 const SETTINGS: RegionId = 8;
 const TRANSFER_ACTIONS: RegionId = 9;
 const SCAN_ACTIONS: RegionId = 10;
+const SUB_ACTIONS: RegionId = 11;
+
+const REPO_URL: &str = "https://github.com/FionaPreroll/flexwormhole";
+const ADB_HELP: &str = "Manche TV-Boxen haben keine Einstellungsseite für den Zugriff auf alle \
+    Dateien. Dann geht es über die App-Info: Berechtigungen, „Zugriff auf alle Dateien“ \
+    (oder „Dateien und Medien“), erlauben.\n\n\
+    Fehlt auch das, hilft ein Computer mit adb (Android Debug Bridge). Auf der Box die \
+    Entwickleroptionen und das USB- oder Netzwerk-Debugging einschalten, dann am Computer:\n\n\
+    adb connect <IP-Adresse der Box>\n\
+    adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow\n\n\
+    Danach Flexwormhole neu öffnen. Der Status in den Einstellungen zeigt, ob es geklappt hat.";
+const LICENSE_TEXT: &str = include_str!("../../../LICENSE");
+const NOTICE_TEXT: &str = include_str!("../../../NOTICE");
+const PRIVACY_TEXT: &str = include_str!("../privacy-de.txt");
+const LIBRARIES_TEXT: &str = include_str!("../licenses.txt");
 
 const ACCESS_HINT: &str = "Klappt „Zugriff erlauben“ nicht (manche TV-Boxen): „App-Info öffnen“, \
     dann unter Berechtigungen „Zugriff auf alle Dateien“ erlauben. Oder per adb: \
@@ -49,6 +65,12 @@ pub enum Page {
     Settings = 2,
     Transfer = 3,
     Scan = 4,
+    /// Long text: help, licences, privacy, the project address.
+    Text = 5,
+    /// Entering a server address.
+    Edit = 6,
+    /// Choosing the folder for received files.
+    Folder = 7,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,9 +91,38 @@ enum RecvAction {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SettingAction {
+    ReceiveDir,
+    CopyText,
+    CustomServer,
+    EditRendezvous,
+    EditTransit,
+    ResetServer,
     Access,
     AppSettings,
-    None,
+    AdbHelp,
+    ProjectPage,
+    License,
+    Libraries,
+    Privacy,
+}
+
+/// Buttons under the sub-pages of the settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SubAction {
+    Close,
+    PrevPage,
+    NextPage,
+    ApplyEdit,
+    ClearEdit,
+    DefaultEdit,
+    ChooseFolder,
+    DefaultFolder,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EditTarget {
+    Rendezvous,
+    Transit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,6 +166,18 @@ pub struct App {
     send_actions: Vec<SendAction>,
     recv_actions: Vec<RecvAction>,
     setting_actions: Vec<SettingAction>,
+    sub_actions: Vec<SubAction>,
+    edit_target: Option<EditTarget>,
+    /// Long texts are shown in pages, so that a TV box renders them fast.
+    text_title: String,
+    text_pages: Vec<String>,
+    text_page: usize,
+    /// The send page's browser while the folder choice uses its own.
+    saved_browser: Option<Browser>,
+    settings: Settings,
+    settings_path: PathBuf,
+    /// Server addresses come from environment variables (desktop testing).
+    server_from_env: bool,
     suggestions: Vec<String>,
     keys: Vec<code_entry::Key>,
     access: bool,
@@ -143,20 +206,44 @@ fn post(f: impl FnOnce(&mut App) + Send + 'static) {
     });
 }
 
-fn server_config() -> ServerConfig {
-    let mut server = ServerConfig::default();
+/// The servers to use: environment variables (for testing) win over the
+/// settings. The flag says whether they did.
+fn server_config(settings: &Settings) -> (ServerConfig, bool) {
+    let mut server = settings.server();
+    let mut from_env = false;
     if let Ok(url) = std::env::var("FLEXWORMHOLE_RENDEZVOUS") {
         server.rendezvous_url = url;
+        from_env = true;
     }
     if let Ok(url) = std::env::var("FLEXWORMHOLE_TRANSIT") {
         server.transit_url = url;
+        from_env = true;
     }
-    server
+    (server, from_env)
 }
 
 fn strings(list: impl IntoIterator<Item = impl Into<SharedString>>) -> ModelRc<SharedString> {
     let v: Vec<SharedString> = list.into_iter().map(Into::into).collect();
     ModelRc::new(VecModel::from(v))
+}
+
+/// Characters per page of a long text.
+const TEXT_PAGE_CHARS: usize = 6000;
+
+/// Splits a long text into pages at line breaks.
+fn paginate(text: &str, max: usize) -> Vec<String> {
+    let mut pages = Vec::new();
+    let mut page = String::new();
+    for line in text.split_inclusive('\n') {
+        if !page.is_empty() && page.len() + line.len() > max {
+            pages.push(std::mem::take(&mut page));
+        }
+        page.push_str(line);
+    }
+    if !page.trim().is_empty() || pages.is_empty() {
+        pages.push(page);
+    }
+    pages
 }
 
 fn name_of(path: &Path) -> String {
@@ -183,12 +270,16 @@ impl App {
             (SETTINGS, 0, Axis::Vertical),
             (TRANSFER_ACTIONS, 0, Axis::Horizontal),
             (SCAN_ACTIONS, 0, Axis::Horizontal),
+            (SUB_ACTIONS, 0, Axis::Horizontal),
         ];
         for (expected, len, axis) in regions {
             let id = nav.add_region(len, axis);
             debug_assert_eq!(id, expected);
         }
         let downloads = platform::download_dir();
+        let settings_path = platform::config_dir().join("settings.json");
+        let settings = Settings::load(&settings_path);
+        let (server, server_from_env) = server_config(&settings);
         let app = App {
             ui: ui.as_weak(),
             nav,
@@ -200,11 +291,20 @@ impl App {
             send_actions: Vec::new(),
             recv_actions: Vec::new(),
             setting_actions: Vec::new(),
+            sub_actions: Vec::new(),
+            edit_target: None,
+            text_title: String::new(),
+            text_pages: Vec::new(),
+            text_page: 0,
+            saved_browser: None,
+            settings,
+            settings_path,
+            server_from_env,
             suggestions: Vec::new(),
             keys: code_entry::keys(),
             access: platform::has_all_files_access(),
             downloads,
-            server: server_config(),
+            server,
             transfer: TransferView::default(),
             cancel: None,
             last_notification: None,
@@ -219,19 +319,9 @@ impl App {
         let data = ui.global::<Data>();
         data.set_version(format!("Version {}", flexwormhole_core::VERSION).into());
         data.set_files(files.into());
-        let caps: Vec<KeyCap> = app
-            .borrow()
-            .keys
-            .iter()
-            .map(|k| KeyCap {
-                label: k.label.into(),
-                row: k.row as i32,
-                x: k.x,
-                width: k.width,
-            })
-            .collect();
-        data.set_keys(ModelRc::new(VecModel::from(caps)));
-        data.set_receive_dir(app.borrow().downloads.to_string_lossy().as_ref().into());
+        app.borrow().show_keys();
+        let receive_dir = app.borrow().receive_dir();
+        data.set_receive_dir(receive_dir.to_string_lossy().as_ref().into());
         data.set_scan_actions(strings(["Abbrechen"]));
 
         {
@@ -273,6 +363,7 @@ impl App {
         });
         data.on_code_edited(with(App::code_edited));
         data.on_code_accepted(with(App::start_receive));
+        data.on_edit_accepted(with(App::apply_edit));
         let a = app.clone();
         data.on_code_focus(move |focused| {
             if focused {
@@ -325,6 +416,16 @@ impl App {
             platform::stop_camera();
             self.camera = CameraState::Stopped;
         }
+        // The address page has its own keyboard layout.
+        let url_keys = page == Page::Edit;
+        if url_keys != (self.page == Page::Edit) {
+            self.keys = if url_keys {
+                code_entry::url_keys()
+            } else {
+                code_entry::keys()
+            };
+            self.show_keys();
+        }
         self.page = page;
         self.with_ui(|ui| ui.global::<Data>().set_page(page as i32));
         self.relink();
@@ -335,12 +436,38 @@ impl App {
             Page::Settings => SETTINGS,
             Page::Transfer => TRANSFER_ACTIONS,
             Page::Scan => SCAN_ACTIONS,
+            Page::Text => SUB_ACTIONS,
+            Page::Edit if self.narrow => CODE,
+            Page::Edit => KEYS,
+            Page::Folder => FILES,
         };
         // Moving over the sidebar switches pages but keeps the focus there.
-        if matches!(page, Page::Transfer | Page::Scan) || self.nav.focused().0 != SIDEBAR {
+        if self.is_full_screen() || self.nav.focused().0 != SIDEBAR {
             self.nav.focus_region(first);
         }
         self.sync_focus();
+    }
+
+    /// Pages without the sidebar.
+    fn is_full_screen(&self) -> bool {
+        !matches!(self.page, Page::Send | Page::Receive | Page::Settings)
+    }
+
+    fn show_keys(&self) {
+        let caps: Vec<KeyCap> = self
+            .keys
+            .iter()
+            .map(|k| KeyCap {
+                label: k.label.into(),
+                row: k.row as i32,
+                x: k.x,
+                width: k.width,
+            })
+            .collect();
+        self.with_ui(|ui| {
+            ui.global::<Data>()
+                .set_keys(ModelRc::new(VecModel::from(caps)))
+        });
     }
 
     /// Links the regions of the current page to match the layout on screen.
@@ -365,11 +492,14 @@ impl App {
             Page::Settings => &[SETTINGS],
             Page::Transfer => &[TRANSFER_ACTIONS],
             Page::Scan => &[SCAN_ACTIONS],
+            Page::Text => &[SUB_ACTIONS],
+            Page::Edit => &[CODE, KEYS, SUB_ACTIONS],
+            Page::Folder => &[FILES, SUB_ACTIONS],
         };
         for pair in column.windows(2) {
             nav.link(pair[0], Dir::Down, pair[1]);
         }
-        if matches!(self.page, Page::Transfer | Page::Scan) {
+        if !matches!(self.page, Page::Send | Page::Receive | Page::Settings) {
             return;
         }
         // Into the page: its first non-empty region.
@@ -402,6 +532,14 @@ impl App {
             self.narrow = narrow;
             self.relink();
         }
+        if self.page == Page::Text && matches!(dir, Dir::Up | Dir::Down) {
+            self.with_ui(|ui| {
+                let data = ui.global::<Data>();
+                data.set_sub_scroll_dir(if dir == Dir::Up { -1 } else { 1 });
+                data.set_sub_scroll_request(data.get_sub_scroll_request() + 1);
+            });
+            return;
+        }
         let before = self.nav.focused();
         let moved_in_keys = before.0 == KEYS
             && code_entry::move_key(&self.keys, before.1, dir)
@@ -432,6 +570,18 @@ impl App {
             }
             Page::Scan => {
                 self.set_page(self.return_page);
+                return true;
+            }
+            Page::Text | Page::Edit => {
+                self.close_sub();
+                return true;
+            }
+            Page::Folder => {
+                if self.nav.focused().0 == FILES && self.browser.location.is_some() {
+                    self.go_up();
+                } else {
+                    self.close_sub();
+                }
                 return true;
             }
             _ => {}
@@ -478,6 +628,13 @@ impl App {
                     self.set_code(&code_entry::pick(&s));
                 }
             }
+            KEYS if self.page == Page::Edit => {
+                if let Some(key) = self.keys.get(index) {
+                    let text = self.edit_text();
+                    let text = code_entry::press_plain(&text, key.label);
+                    self.with_ui(|ui| ui.global::<Data>().set_edit_text(text.into()));
+                }
+            }
             KEYS => {
                 if let Some(key) = self.keys.get(index) {
                     let code = self.code();
@@ -500,6 +657,11 @@ impl App {
                 }
             }
             SCAN_ACTIONS => self.set_page(self.return_page),
+            SUB_ACTIONS => {
+                if let Some(&action) = self.sub_actions.get(index) {
+                    self.sub_action(action);
+                }
+            }
             _ => {}
         }
     }
@@ -507,10 +669,12 @@ impl App {
     // ---- Send page ----
 
     fn refresh_files(&mut self) {
+        let picking = self.saved_browser.is_some();
         let entries: Vec<FileEntry> = self
             .browser
             .entries
             .iter()
+            .filter(|e| !(picking && e.kind == Kind::File))
             .map(|e| FileEntry {
                 name: e.name.as_str().into(),
                 detail: e.detail.as_str().into(),
@@ -601,6 +765,7 @@ impl App {
                 if self.browser.open(&entry.path) {
                     self.refresh_files();
                     self.refresh_send_actions();
+                    self.refresh_folder_actions();
                     self.nav
                         .focus(FILES, if self.browser.entries.len() > 1 { 1 } else { 0 });
                     self.sync_focus();
@@ -611,6 +776,7 @@ impl App {
                 }
             }
             Kind::Parent => self.go_up(),
+            Kind::File if self.saved_browser.is_some() => {}
             Kind::File => {
                 self.browser.toggle(&entry.path);
                 self.refresh_files();
@@ -627,6 +793,7 @@ impl App {
         if self.browser.up(&downloads) {
             self.refresh_files();
             self.refresh_send_actions();
+            self.refresh_folder_actions();
             let index = left.and_then(|p| self.browser.index_of(&p)).unwrap_or(0);
             self.nav.focus(FILES, index);
             self.sync_focus();
@@ -762,68 +929,220 @@ impl App {
 
     // ---- Settings page ----
 
+    fn receive_dir(&self) -> PathBuf {
+        self.settings
+            .receive_dir
+            .clone()
+            .unwrap_or_else(|| self.downloads.clone())
+    }
+
+    fn save_settings(&mut self) {
+        if let Err(e) = self.settings.save(&self.settings_path) {
+            self.toast(&format!("Einstellungen nicht gespeichert: {e}"));
+        }
+    }
+
     fn refresh_settings(&mut self) {
-        let mut items = Vec::new();
+        let mut rows: Vec<SettingRow> = Vec::new();
         let mut actions = Vec::new();
-        let mut add = |title: &str, detail: String, action| {
-            items.push(SettingItem {
+        let heading = |rows: &mut Vec<SettingRow>, title: &str| {
+            let first = rows.is_empty();
+            rows.push(SettingRow {
+                kind: 0,
                 title: title.into(),
-                detail: detail.into(),
+                on: first,
+                idx: -1,
+                ..Default::default()
+            });
+        };
+        let hint = |rows: &mut Vec<SettingRow>, text: &str| {
+            rows.push(SettingRow {
+                kind: 3,
+                title: text.into(),
+                idx: -1,
+                ..Default::default()
+            });
+        };
+        let mut row = |rows: &mut Vec<SettingRow>,
+                       action: SettingAction,
+                       title: &str,
+                       value: &str,
+                       switch: Option<bool>| {
+            rows.push(SettingRow {
+                kind: if switch.is_some() { 2 } else { 1 },
+                title: title.into(),
+                value: value.into(),
+                on: switch.unwrap_or(false),
+                idx: actions.len() as i32,
             });
             actions.push(action);
         };
-        add(
-            "Speicherzugriff",
-            if self.access {
-                "Erteilt: alle Dateien sind lesbar".into()
-            } else {
-                "Fehlt: OK öffnet die Einstellungen".into()
-            },
-            SettingAction::Access,
+
+        heading(&mut rows, "Empfangen");
+        row(
+            &mut rows,
+            SettingAction::ReceiveDir,
+            "Empfangsordner",
+            &self.receive_dir().to_string_lossy(),
+            None,
         );
-        if cfg!(target_os = "android") {
-            add(
-                "App-Info öffnen",
-                "Berechtigungen: Zugriff auf alle Dateien, Kamera, Benachrichtigungen".into(),
-                SettingAction::AppSettings,
+        row(
+            &mut rows,
+            SettingAction::CopyText,
+            "Empfangenen Text in die Zwischenablage kopieren",
+            "",
+            Some(self.settings.copy_text),
+        );
+
+        heading(&mut rows, "Verbindung");
+        row(
+            &mut rows,
+            SettingAction::CustomServer,
+            "Eigene Server verwenden",
+            if self.settings.custom_server {
+                ""
+            } else {
+                "Aus: die öffentlichen Server des magic-wormhole-Projekts"
+            },
+            Some(self.settings.custom_server),
+        );
+        if self.settings.custom_server {
+            row(
+                &mut rows,
+                SettingAction::EditRendezvous,
+                "Vermittlungsserver (Rendezvous)",
+                &self.settings.rendezvous_url,
+                None,
+            );
+            row(
+                &mut rows,
+                SettingAction::EditTransit,
+                "Relay-Server (Transit)",
+                &self.settings.transit_url,
+                None,
+            );
+            row(
+                &mut rows,
+                SettingAction::ResetServer,
+                "Auf die öffentlichen Server zurücksetzen",
+                "",
+                None,
             );
         }
-        add(
-            "Empfangsordner",
-            self.downloads.to_string_lossy().into_owned(),
-            SettingAction::None,
+        if self.server_from_env {
+            hint(
+                &mut rows,
+                &format!(
+                    "Umgebungsvariablen legen die Server fest: {} und {}",
+                    self.server.rendezvous_url, self.server.transit_url
+                ),
+            );
+        }
+        hint(
+            &mut rows,
+            "Beide Geräte müssen denselben Vermittlungsserver nutzen.",
         );
-        add(
-            "Server",
-            format!(
-                "{} · {}",
-                self.server.rendezvous_url, self.server.transit_url
-            ),
-            SettingAction::None,
+
+        heading(&mut rows, "Speicherzugriff");
+        hint(
+            &mut rows,
+            if self.access {
+                "Erteilt: Flexwormhole kann alle Dateien lesen und in jeden Ordner speichern."
+            } else {
+                "Fehlt: ohne Zugriff auf alle Dateien zeigt die Dateiauswahl nur wenig. \
+                 Senden über das Teilen-Menü anderer Apps geht trotzdem."
+            },
         );
-        add(
-            "Vollzugriff per adb",
-            "adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow".into(),
-            SettingAction::None,
+        if !self.access {
+            row(
+                &mut rows,
+                SettingAction::Access,
+                "Zugriff erlauben",
+                "Öffnet die Systemseite, sonst die App-Info",
+                None,
+            );
+        }
+        if cfg!(target_os = "android") {
+            row(
+                &mut rows,
+                SettingAction::AppSettings,
+                "App-Info öffnen",
+                "Berechtigungen: Zugriff auf alle Dateien, Kamera, Benachrichtigungen",
+                None,
+            );
+        }
+        row(
+            &mut rows,
+            SettingAction::AdbHelp,
+            "Hilfe: Zugriff ohne Einstellungsseite",
+            "Über die App-Info oder per adb",
+            None,
         );
-        add(
-            "Über Flexwormhole",
-            format!(
-                "Version {} · GPL-3.0 · github.com/FionaPreroll/flexwormhole",
+
+        heading(&mut rows, "Über Flexwormhole");
+        hint(
+            &mut rows,
+            &format!(
+                "Version {}. Freie Software unter der GPL-3.0.",
                 flexwormhole_core::VERSION
             ),
-            SettingAction::None,
         );
+        row(
+            &mut rows,
+            SettingAction::ProjectPage,
+            "Projektseite",
+            "github.com/FionaPreroll/flexwormhole",
+            None,
+        );
+        row(&mut rows, SettingAction::Privacy, "Datenschutz", "", None);
+        row(
+            &mut rows,
+            SettingAction::License,
+            "Lizenz",
+            "GPL-3.0-only",
+            None,
+        );
+        row(
+            &mut rows,
+            SettingAction::Libraries,
+            "Verwendete Bibliotheken",
+            "Lizenzen der eingebauten Rust-Bibliotheken",
+            None,
+        );
+
+        self.nav.set_len(SETTINGS, actions.len());
         self.setting_actions = actions;
-        self.nav.set_len(SETTINGS, items.len());
         self.with_ui(|ui| {
             ui.global::<Data>()
-                .set_settings(ModelRc::new(VecModel::from(items)))
+                .set_settings(ModelRc::new(VecModel::from(rows)))
         });
+        self.sync_focus();
     }
 
     fn setting_action(&mut self, action: SettingAction) {
         match action {
+            SettingAction::ReceiveDir => self.open_folder_choice(),
+            SettingAction::CopyText => {
+                self.settings.copy_text = !self.settings.copy_text;
+                self.save_settings();
+                self.refresh_settings();
+            }
+            SettingAction::CustomServer => {
+                self.settings.custom_server = !self.settings.custom_server;
+                self.apply_server();
+            }
+            SettingAction::EditRendezvous => self.open_edit(EditTarget::Rendezvous),
+            SettingAction::EditTransit => self.open_edit(EditTarget::Transit),
+            SettingAction::ResetServer => {
+                let default = Settings::default();
+                self.settings.custom_server = false;
+                self.settings.rendezvous_url = default.rendezvous_url;
+                self.settings.transit_url = default.transit_url;
+                self.apply_server();
+                self.nav.focus(SETTINGS, 2);
+                self.sync_focus();
+                self.toast("Öffentliche Server eingestellt");
+            }
             SettingAction::Access => {
                 if self.access {
                     self.toast("Der Zugriff ist bereits erteilt.");
@@ -832,8 +1151,277 @@ impl App {
                 }
             }
             SettingAction::AppSettings => self.open_app_info(),
-            SettingAction::None => {}
+            SettingAction::AdbHelp => {
+                self.open_text("Zugriff auf alle Dateien", ADB_HELP.into(), None)
+            }
+            SettingAction::ProjectPage => {
+                if platform::open_url(REPO_URL) {
+                    self.toast("Projektseite im Browser geöffnet");
+                } else {
+                    self.open_text(
+                        "Projektseite",
+                        format!(
+                            "Kein Browser gefunden. Die Adresse lautet\n\n{REPO_URL}\n\n\
+                             Mit dem Handy lässt sie sich über den QR-Code öffnen."
+                        ),
+                        Some(REPO_URL),
+                    );
+                }
+            }
+            SettingAction::Privacy => self.open_text("Datenschutz", PRIVACY_TEXT.into(), None),
+            SettingAction::License => self.open_text(
+                "Lizenz",
+                format!(
+                    "Flexwormhole ist freie Software: Du darfst sie nach den Bedingungen der \
+                     GNU General Public License, Version 3, nutzen, weitergeben und ändern. \
+                     Sie kommt ohne jede Gewährleistung.\n\n\
+                     Quellcode: {REPO_URL}\n\
+                     Version {}\n\n{NOTICE_TEXT}\n\n{LICENSE_TEXT}",
+                    flexwormhole_core::VERSION
+                ),
+                None,
+            ),
+            SettingAction::Libraries => {
+                self.open_text("Verwendete Bibliotheken", LIBRARIES_TEXT.into(), None)
+            }
         }
+    }
+
+    /// Uses the servers from the settings (unless environment variables
+    /// override them) and shows the change.
+    fn apply_server(&mut self) {
+        self.save_settings();
+        let (server, from_env) = server_config(&self.settings);
+        self.server = server;
+        self.server_from_env = from_env;
+        self.refresh_settings();
+    }
+
+    // ---- Sub-pages of the settings ----
+
+    fn set_sub(&mut self, title: &str, text: &str, actions: Vec<(SubAction, &str)>) {
+        let labels: Vec<&str> = actions.iter().map(|&(_, l)| l).collect();
+        self.sub_actions = actions.iter().map(|&(a, _)| a).collect();
+        self.nav.set_len(SUB_ACTIONS, labels.len());
+        self.with_ui(|ui| {
+            let data = ui.global::<Data>();
+            data.set_sub_title(title.into());
+            data.set_sub_text(text.into());
+            data.set_sub_actions(strings(labels));
+            data.set_sub_has_qr(false);
+        });
+    }
+
+    fn open_text(&mut self, title: &str, text: String, qr_text: Option<&str>) {
+        self.text_title = title.into();
+        self.text_pages = paginate(&text, TEXT_PAGE_CHARS);
+        self.show_text_page(0);
+        if let Some(image) = qr_text.and_then(qr::qr_image) {
+            self.with_ui(|ui| {
+                let data = ui.global::<Data>();
+                data.set_sub_qr(image);
+                data.set_sub_has_qr(true);
+            });
+        }
+        self.nav.focus(SUB_ACTIONS, 0);
+        self.set_page(Page::Text);
+    }
+
+    fn show_text_page(&mut self, page: usize) {
+        let n = self.text_pages.len();
+        let page = page.min(n.saturating_sub(1));
+        self.text_page = page;
+        let title = if n > 1 {
+            format!("{} (Seite {} von {n})", self.text_title, page + 1)
+        } else {
+            self.text_title.clone()
+        };
+        let mut actions = Vec::new();
+        if page + 1 < n {
+            actions.push((SubAction::NextPage, "Nächste Seite"));
+        }
+        if page > 0 {
+            actions.push((SubAction::PrevPage, "Vorherige Seite"));
+        }
+        actions.push((SubAction::Close, "Schließen"));
+        let text = self.text_pages.get(page).cloned().unwrap_or_default();
+        self.set_sub(&title, &text, actions);
+        self.sync_focus();
+    }
+
+    fn open_edit(&mut self, target: EditTarget) {
+        let (title, hint, value) = match target {
+            EditTarget::Rendezvous => (
+                "Vermittlungsserver",
+                "Bringt Sender und Empfänger zusammen. Adresse mit ws:// oder wss://, \
+                 z. B. ws://relay.magic-wormhole.io:4000/v1",
+                self.settings.rendezvous_url.clone(),
+            ),
+            EditTarget::Transit => (
+                "Relay-Server",
+                "Leitet die Daten weiter, wenn keine direkte Verbindung klappt. \
+                 Adresse mit tcp:// und Port, z. B. tcp://transit.magic-wormhole.io:4001",
+                self.settings.transit_url.clone(),
+            ),
+        };
+        self.edit_target = Some(target);
+        self.set_sub(
+            title,
+            hint,
+            vec![
+                (SubAction::ApplyEdit, "Übernehmen"),
+                (SubAction::ClearEdit, "Leeren"),
+                (SubAction::DefaultEdit, "Öffentlicher Server"),
+                (SubAction::Close, "Abbrechen"),
+            ],
+        );
+        self.with_ui(|ui| ui.global::<Data>().set_edit_text(value.into()));
+        // Start on backspace, the key most often needed first.
+        let backspace = code_entry::url_keys()
+            .iter()
+            .position(|k| k.label == code_entry::BACKSPACE)
+            .unwrap_or(0);
+        self.nav.focus(KEYS, backspace);
+        self.set_page(Page::Edit);
+    }
+
+    fn edit_text(&self) -> String {
+        self.ui
+            .upgrade()
+            .map(|ui| ui.global::<Data>().get_edit_text().trim().to_string())
+            .unwrap_or_default()
+    }
+
+    fn apply_edit(&mut self) {
+        let Some(target) = self.edit_target else {
+            return;
+        };
+        let text = self.edit_text();
+        let check = match target {
+            EditTarget::Rendezvous => settings::check_rendezvous(&text),
+            EditTarget::Transit => settings::check_transit(&text),
+        };
+        if let Err(msg) = check {
+            self.toast(msg);
+            return;
+        }
+        match target {
+            EditTarget::Rendezvous => self.settings.rendezvous_url = text,
+            EditTarget::Transit => self.settings.transit_url = text,
+        }
+        self.apply_server();
+        self.close_sub();
+        self.toast("Gespeichert");
+    }
+
+    fn open_folder_choice(&mut self) {
+        let mut picker = Browser::new();
+        let downloads = self.downloads.clone();
+        picker.show_volumes(platform::volumes(), &downloads);
+        let current = self.receive_dir();
+        if !picker.open(&current) {
+            picker.show_volumes(platform::volumes(), &downloads);
+        }
+        self.saved_browser = Some(std::mem::replace(&mut self.browser, picker));
+        self.set_sub("Empfangsordner wählen", "", Vec::new());
+        self.refresh_files();
+        self.refresh_folder_actions();
+        self.nav.focus(FILES, 0);
+        self.set_page(Page::Folder);
+    }
+
+    fn refresh_folder_actions(&mut self) {
+        if self.saved_browser.is_none() {
+            return;
+        }
+        let mut actions = Vec::new();
+        if self.browser.location.is_some() {
+            actions.push((SubAction::ChooseFolder, "Diesen Ordner wählen"));
+        }
+        if self.settings.receive_dir.is_some() {
+            actions.push((SubAction::DefaultFolder, "Download-Ordner"));
+        }
+        actions.push((SubAction::Close, "Abbrechen"));
+        let labels: Vec<&str> = actions.iter().map(|&(_, l)| l).collect();
+        self.sub_actions = actions.iter().map(|&(a, _)| a).collect();
+        self.nav.set_len(SUB_ACTIONS, labels.len());
+        self.with_ui(|ui| ui.global::<Data>().set_sub_actions(strings(labels)));
+        self.sync_focus();
+    }
+
+    fn set_receive_dir(&mut self, dir: Option<PathBuf>) {
+        if let Some(dir) = &dir
+            && !settings::is_writable(dir)
+        {
+            self.toast("In diesen Ordner darf Flexwormhole nicht schreiben.");
+            return;
+        }
+        // The Download folder itself is the default, not a choice.
+        self.settings.receive_dir = dir.filter(|d| *d != self.downloads);
+        self.save_settings();
+        let shown = self.receive_dir();
+        self.with_ui(|ui| {
+            ui.global::<Data>()
+                .set_receive_dir(shown.to_string_lossy().as_ref().into())
+        });
+        self.close_sub();
+        self.refresh_settings();
+        self.toast("Empfangsordner gespeichert");
+    }
+
+    fn sub_action(&mut self, action: SubAction) {
+        match action {
+            SubAction::Close => self.close_sub(),
+            SubAction::NextPage => {
+                self.show_text_page(self.text_page + 1);
+                if self.text_page + 1 == self.text_pages.len() {
+                    // "Next" is gone on the last page; stay on "Previous".
+                    self.nav.focus(SUB_ACTIONS, 0);
+                    self.sync_focus();
+                }
+            }
+            SubAction::PrevPage => {
+                self.show_text_page(self.text_page.saturating_sub(1));
+                let prev = self
+                    .sub_actions
+                    .iter()
+                    .position(|&a| a == SubAction::PrevPage)
+                    .unwrap_or(0);
+                self.nav.focus(SUB_ACTIONS, prev);
+                self.sync_focus();
+            }
+            SubAction::ApplyEdit => self.apply_edit(),
+            SubAction::ClearEdit => {
+                self.with_ui(|ui| ui.global::<Data>().set_edit_text("".into()));
+                self.nav.focus(KEYS, 0);
+                self.sync_focus();
+            }
+            SubAction::DefaultEdit => {
+                let default = Settings::default();
+                let value = match self.edit_target {
+                    Some(EditTarget::Transit) => default.transit_url,
+                    _ => default.rendezvous_url,
+                };
+                self.with_ui(|ui| ui.global::<Data>().set_edit_text(value.into()));
+            }
+            SubAction::ChooseFolder => {
+                let dir = self.browser.location.clone();
+                self.set_receive_dir(dir);
+            }
+            SubAction::DefaultFolder => self.set_receive_dir(None),
+        }
+    }
+
+    /// Leaves a sub-page for the settings, on the row it was opened from.
+    fn close_sub(&mut self) {
+        if let Some(browser) = self.saved_browser.take() {
+            self.browser = browser;
+            self.refresh_files();
+            self.refresh_send_actions();
+        }
+        self.edit_target = None;
+        self.with_ui(|ui| ui.invoke_focus_navigation());
+        self.set_page(Page::Settings);
     }
 
     // ---- Transfers ----
@@ -912,7 +1500,7 @@ impl App {
         let cancel = jobs::start(
             job,
             self.server.clone(),
-            self.downloads.clone(),
+            self.receive_dir(),
             platform::cache_dir().join("outgoing"),
             |update| post(move |app| app.on_update(update)),
         );
@@ -1066,10 +1654,17 @@ impl App {
                 }
             }
             Ok(Outcome::ReceivedText(text)) => {
-                self.with_ui(|ui| ui.invoke_copy_text(text.as_str().into()));
+                let copy = self.settings.copy_text;
+                if copy {
+                    self.with_ui(|ui| ui.invoke_copy_text(text.as_str().into()));
+                }
                 let t = &mut self.transfer;
                 t.detail = format!("Text, {} Zeichen", text.chars().count());
-                t.status = "Text empfangen und in die Zwischenablage kopiert.".into();
+                t.status = if copy {
+                    "Text empfangen und in die Zwischenablage kopiert.".into()
+                } else {
+                    "Text empfangen.".into()
+                };
                 t.progress = -1.0;
                 t.text = text;
                 t.actions = vec![
@@ -1107,7 +1702,7 @@ impl App {
                 self.toast("In die Zwischenablage kopiert");
             }
             TransferAction::SaveText => {
-                let saved = free_path(&self.downloads, "Wormhole-Text.txt")
+                let saved = free_path(&self.receive_dir(), "Wormhole-Text.txt")
                     .ok_or_else(|| "kein freier Name".to_string())
                     .and_then(|path| {
                         std::fs::write(&path, &self.transfer.text)
@@ -1302,6 +1897,27 @@ impl Feedback {
                     ui.global::<Data>().set_toast(SharedString::new());
                 }
             },
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_break_at_lines() {
+        let text = "aaaa\nbbbb\ncccc\n";
+        assert_eq!(paginate(text, 10), ["aaaa\nbbbb\n", "cccc\n"]);
+        assert_eq!(paginate("", 10), [""]);
+        // A line longer than a page gets a page of its own.
+        assert_eq!(
+            paginate("x\n0123456789abc\ny", 10),
+            ["x\n", "0123456789abc\n", "y"]
+        );
+        assert_eq!(
+            paginate(LIBRARIES_TEXT, TEXT_PAGE_CHARS).concat(),
+            LIBRARIES_TEXT
         );
     }
 }
