@@ -14,6 +14,14 @@ export struct FileEntry {
     selected: bool,
 }
 
+export struct KeyCap {
+    label: string,
+    row: int,
+    // Position and width in key units; a row is 13 units wide.
+    x: float,
+    width: float,
+}
+
 export struct SettingItem {
     title: string,
     detail: string,
@@ -61,7 +69,7 @@ export global Data {
     // Receive page
     in-out property <string> code;
     in property <[string]> suggestions;
-    in property <[string]> keys;
+    in property <[KeyCap]> keys;
     in property <[string]> recv-actions;
     in property <string> receive-dir;
     // Incremented to put the keyboard focus into the code field.
@@ -383,27 +391,30 @@ component CodeField inherits Focusable {
 }
 
 component Keyboard inherits Rectangle {
-    property <int> columns: 10;
+    // Must match ROW_UNITS in src/code_entry.rs.
+    property <float> units: 13;
+    property <int> rows: 4;
     property <length> gap: 8 * Ui.u;
-    property <length> key-width: (self.width - (self.columns - 1) * self.gap) / self.columns;
+    property <length> unit: self.width / self.units;
     property <length> key-height: 52 * Ui.u;
-    height: Math.ceil(Data.keys.length / self.columns) * (self.key-height + self.gap) - self.gap;
+    height: self.rows * (self.key-height + self.gap) - self.gap;
 
     for key[i] in Data.keys: Focusable {
-        x: Math.mod(i, root.columns) * (root.key-width + root.gap);
-        y: Math.floor(i / root.columns) * (root.key-height + root.gap);
-        width: root.key-width;
+        x: key.x * root.unit + root.gap / 2;
+        y: key.row * (root.key-height + root.gap);
+        width: key.width * root.unit - root.gap;
         height: root.key-height;
         region: Nav.keys;
         idx: i;
-        if key != "⌫": Text {
-            text: key;
+        if key.label != "⌫": Text {
+            text: key.label;
             color: Theme.text;
-            font-size: 24 * Ui.u;
+            font-size: (key.label == "-" ? 30 : 24) * Ui.u;
+            font-weight: key.label == "-" ? 700 : 400;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        if key == "⌫": Icon {
+        if key.label == "⌫": Icon {
             width: 30 * Ui.u;
             height: 30 * Ui.u;
             name: "backspace";

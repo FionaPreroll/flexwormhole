@@ -21,7 +21,7 @@ use crate::jobs::{self, Job, Update};
 use crate::nav::{Axis, Dir, FocusNav, RegionId};
 use crate::platform::{self, CameraState, Shared};
 use crate::qr;
-use crate::{AppWindow, Data, FileEntry, Nav, SettingItem};
+use crate::{AppWindow, Data, FileEntry, KeyCap, Nav, SettingItem};
 
 // Must match the region ids in the Nav global of ui/app.slint.
 const SIDEBAR: RegionId = 0;
@@ -116,6 +116,7 @@ pub struct App {
     recv_actions: Vec<RecvAction>,
     setting_actions: Vec<SettingAction>,
     suggestions: Vec<String>,
+    keys: Vec<code_entry::Key>,
     access: bool,
     downloads: PathBuf,
     server: ServerConfig,
@@ -177,7 +178,7 @@ impl App {
             (ACCESS, 0, Axis::Horizontal),
             (CODE, 1, Axis::Horizontal),
             (SUGGEST, 0, Axis::Horizontal),
-            (KEYS, 0, Axis::Grid(code_entry::KEY_COLUMNS)),
+            (KEYS, 0, Axis::Custom),
             (RECV_ACTIONS, 0, Axis::Horizontal),
             (SETTINGS, 0, Axis::Vertical),
             (TRANSFER_ACTIONS, 0, Axis::Horizontal),
@@ -200,6 +201,7 @@ impl App {
             recv_actions: Vec::new(),
             setting_actions: Vec::new(),
             suggestions: Vec::new(),
+            keys: code_entry::keys(),
             access: platform::has_all_files_access(),
             downloads,
             server: server_config(),
@@ -217,7 +219,18 @@ impl App {
         let data = ui.global::<Data>();
         data.set_version(format!("Version {}", flexwormhole_core::VERSION).into());
         data.set_files(files.into());
-        data.set_keys(strings(code_entry::KEYS));
+        let caps: Vec<KeyCap> = app
+            .borrow()
+            .keys
+            .iter()
+            .map(|k| KeyCap {
+                label: k.label.into(),
+                row: k.row as i32,
+                x: k.x,
+                width: k.width,
+            })
+            .collect();
+        data.set_keys(ModelRc::new(VecModel::from(caps)));
         data.set_receive_dir(app.borrow().downloads.to_string_lossy().as_ref().into());
         data.set_scan_actions(strings(["Abbrechen"]));
 
@@ -335,11 +348,7 @@ impl App {
     fn relink(&mut self) {
         let nav = &mut self.nav;
         nav.clear_links();
-        let keys_len = if self.narrow {
-            0
-        } else {
-            code_entry::KEYS.len()
-        };
+        let keys_len = if self.narrow { 0 } else { self.keys.len() };
         nav.set_len(KEYS, keys_len);
         nav.set_axis(
             SIDEBAR,
@@ -394,7 +403,12 @@ impl App {
             self.relink();
         }
         let before = self.nav.focused();
-        self.nav.move_focus(dir);
+        let moved_in_keys = before.0 == KEYS
+            && code_entry::move_key(&self.keys, before.1, dir)
+                .is_some_and(|i| self.nav.focus(KEYS, i));
+        if !moved_in_keys {
+            self.nav.move_focus(dir);
+        }
         let (region, index) = self.nav.focused();
         // The sidebar switches pages as the focus moves over it.
         if region == SIDEBAR && (region, index) != before {
@@ -465,9 +479,9 @@ impl App {
                 }
             }
             KEYS => {
-                if let Some(key) = code_entry::KEYS.get(index) {
+                if let Some(key) = self.keys.get(index) {
                     let code = self.code();
-                    self.set_code(&code_entry::press(&code, key));
+                    self.set_code(&code_entry::press(&code, key.label));
                 }
             }
             RECV_ACTIONS => {
