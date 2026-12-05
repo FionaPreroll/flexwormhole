@@ -11,7 +11,9 @@ use std::sync::OnceLock;
 use jni::objects::{JByteArray, JObject, JString, JValue};
 use jni::{Env, JavaVM, jni_sig, jni_str};
 
-use super::{CameraState, Frame, Shared, Volume, parse_frame, parse_shared, parse_volumes};
+use super::{
+    AccessScreen, CameraState, Frame, Shared, Volume, parse_frame, parse_shared, parse_volumes,
+};
 
 /// The JavaVM and the activity object, as android-activity hands them out.
 static HANDLES: OnceLock<(usize, usize)> = OnceLock::new();
@@ -114,10 +116,14 @@ pub fn has_all_files_access() -> bool {
     call_bool("hasAllFilesAccess", jni_str!("hasAllFilesAccess"))
 }
 
-/// Opens the system screen for "All files access". False if there is
-/// none, as on some TV boxes.
-pub fn request_all_files_access() -> bool {
-    call_bool("requestAllFilesAccess", jni_str!("requestAllFilesAccess"))
+/// Opens the system screen for "All files access", or the app's info page
+/// where it lacks, as on some TV boxes.
+pub fn request_all_files_access() -> AccessScreen {
+    match call_int("requestAllFilesAccess", jni_str!("requestAllFilesAccess")) {
+        Some(1) => AccessScreen::AllFilesAccess,
+        Some(2) => AccessScreen::AppInfo,
+        _ => AccessScreen::None,
+    }
 }
 
 pub fn open_app_settings() -> bool {

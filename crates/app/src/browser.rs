@@ -149,6 +149,11 @@ impl Browser {
         self.entries.iter().position(|e| e.path == path)
     }
 
+    /// Whether `path` is a removable volume, like a USB drive.
+    pub fn is_removable(&self, path: &Path) -> bool {
+        self.volumes.iter().any(|v| v.removable && v.path == path)
+    }
+
     pub fn location_label(&self) -> String {
         match &self.location {
             None => "Speicherorte".into(),

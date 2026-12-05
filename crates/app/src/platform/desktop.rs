@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use super::{CameraState, Frame, Shared, Volume};
+use super::{AccessScreen, CameraState, Frame, Shared, Volume};
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
 
@@ -24,8 +24,8 @@ pub fn has_all_files_access() -> bool {
     true
 }
 
-pub fn request_all_files_access() -> bool {
-    false
+pub fn request_all_files_access() -> AccessScreen {
+    AccessScreen::None
 }
 
 pub fn open_app_settings() -> bool {

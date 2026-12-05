@@ -97,17 +97,23 @@ public class MainActivity extends NativeActivity {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** requestAllFilesAccess() results. */
+    private static final int OPENED_NOTHING = 0;
+    private static final int OPENED_ACCESS_SCREEN = 1;
+    private static final int OPENED_APP_INFO = 2;
+
     /**
      * Opens the settings screen for "All files access", or asks for the
-     * storage permissions before Android 11. Returns false if this device has
-     * no such screen, as on some TV boxes; then only adb can grant it.
+     * storage permissions before Android 11. Some TV boxes lack that screen;
+     * then it opens the app's info page, where Permissions has the switch.
+     * Returns OPENED_ACCESS_SCREEN, OPENED_APP_INFO or OPENED_NOTHING.
      */
-    public boolean requestAllFilesAccess() {
+    public int requestAllFilesAccess() {
         if (Build.VERSION.SDK_INT < 30) {
             runOnUiThread(() -> requestPermissions(new String[] {
                     Manifest.permission.READ_EXTERNAL_STORAGE,
                     Manifest.permission.WRITE_EXTERNAL_STORAGE }, REQUEST_STORAGE));
-            return true;
+            return OPENED_ACCESS_SCREEN;
         }
         Intent[] tries = {
                 new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
@@ -115,23 +121,45 @@ public class MainActivity extends NativeActivity {
                 new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
         };
         for (Intent intent : tries) {
-            try {
-                startActivity(intent);
-                return true;
-            } catch (ActivityNotFoundException | SecurityException e) {
-                Log.i(TAG, "No settings screen for " + intent.getAction());
+            if (launch(intent)) {
+                return OPENED_ACCESS_SCREEN;
             }
         }
-        return false;
+        return openAppSettings() ? OPENED_APP_INFO : OPENED_NOTHING;
     }
 
-    /** Opens the app's page in the system settings. */
+    /** Opens the app's info page in the system settings. */
     public boolean openAppSettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName()));
+        if (launch(intent)) {
+            return true;
+        }
+        // Last resort: try even if the lookup found nothing.
         try {
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:" + getPackageName())));
+            startActivity(intent);
             return true;
         } catch (ActivityNotFoundException | SecurityException e) {
+            Log.i(TAG, "Cannot open the app info", e);
+            return false;
+        }
+    }
+
+    /**
+     * Starts a settings screen if some app handles the intent. Checking
+     * first matters: on some TV boxes the intent resolves to nothing, or
+     * starting it throws.
+     */
+    private boolean launch(Intent intent) {
+        try {
+            if (intent.resolveActivity(getPackageManager()) == null) {
+                Log.i(TAG, "No settings screen for " + intent.getAction());
+                return false;
+            }
+            startActivity(intent);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Log.i(TAG, "Cannot open " + intent.getAction(), e);
             return false;
         }
     }
