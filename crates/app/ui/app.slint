@@ -107,6 +107,8 @@ export global Data {
     in property <float> t-progress: -1;
     in property <string> t-text;
     in property <bool> t-failed;
+    // Finished successfully: shows a check mark.
+    in property <bool> t-done;
     in property <[string]> t-actions;
 
     // QR scanner page
@@ -169,6 +171,7 @@ component Icon inherits Path {
         : root.name == "usb" ? "M9 3 L15 3 L15 8 L9 8 Z M7 8 L17 8 L17 17 C17 19.2 15.2 21 13 21 L11 21 C8.8 21 7 19.2 7 17 Z M11 5 L11 6 M13 5 L13 6"
         : root.name == "download" ? "M12 3 L12 15 M7 10 L12 15 L17 10 M4 20 L20 20"
         : root.name == "check" ? "M5 12.5 L10 17.5 L19.5 7"
+        : root.name == "warning" ? "M12 3.5 L21.5 20 L2.5 20 Z M12 9.5 L12 14 M12 17 L12 17.1"
         : root.name == "chevron" ? "M9.5 5.5 L16 12 L9.5 18.5"
         : root.name == "backspace" ? "M9 5 L20 5 C20.6 5 21 5.4 21 6 L21 18 C21 18.6 20.6 19 20 19 L9 19 L3 12 Z M12 9 L17 14 M17 9 L12 14"
         : "";
@@ -843,11 +846,26 @@ component TransferPage inherits VerticalLayout {
         wrap: word-wrap;
     }
     if Data.t-progress >= 0: ProgressBar { value: Data.t-progress; }
-    Text {
-        text: Data.t-status;
-        color: Data.t-failed ? Theme.error : Theme.text-dim;
-        font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
-        wrap: word-wrap;
+    HorizontalLayout {
+        spacing: 10 * Ui.u;
+        if Data.t-done || Data.t-failed: Rectangle {
+            width: 28 * Ui.u;
+            horizontal-stretch: 0;
+            Icon {
+                y: 0;
+                width: 28 * Ui.u;
+                height: 28 * Ui.u;
+                name: Data.t-done ? "check" : "warning";
+                color: Data.t-done ? Theme.accent : Theme.error;
+                stroke-width: 3 * Ui.u;
+            }
+        }
+        Text {
+            text: Data.t-status;
+            color: Data.t-failed ? Theme.error : Data.t-done ? Theme.text : Theme.text-dim;
+            font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
+            wrap: word-wrap;
+        }
     }
     if Data.t-text != "": Rectangle {
         vertical-stretch: 1;

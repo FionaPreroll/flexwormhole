@@ -144,6 +144,7 @@ struct TransferView {
     progress: f32,
     text: String,
     failed: bool,
+    succeeded: bool,
     running: bool,
     actions: Vec<TransferAction>,
     /// For the transfer speed.
@@ -698,13 +699,16 @@ impl App {
 
     fn refresh_send_actions(&mut self) {
         let n = self.browser.selected.len();
-        let mut actions = vec![SendAction::SendSelected];
-        let mut labels = vec![if n == 0 {
-            "Senden".to_string()
-        } else {
-            format!("Senden ({n})")
-        }];
+        let mut actions = Vec::new();
+        let mut labels: Vec<String> = Vec::new();
+        // Without a selection there is nothing to send, so no button.
         if n > 0 {
+            actions.push(SendAction::SendSelected);
+            labels.push(if n == 1 {
+                "1 Datei senden".into()
+            } else {
+                format!("{n} Dateien senden")
+            });
             actions.push(SendAction::ClearSelection);
             labels.push("Abwählen".into());
         }
@@ -781,8 +785,6 @@ impl App {
                 self.browser.toggle(&entry.path);
                 self.refresh_files();
                 self.refresh_send_actions();
-                let n = self.browser.selected.len();
-                self.set_status(&format!("{n} Datei(en) ausgewählt"));
             }
         }
     }
@@ -808,7 +810,6 @@ impl App {
                 self.refresh_send_actions();
                 self.nav.focus(SEND_ACTIONS, 0);
                 self.sync_focus();
-                self.set_status("Auswahl aufgehoben");
             }
             SendAction::SendSelected => {
                 if self.browser.selected.is_empty() {
@@ -1543,6 +1544,7 @@ impl App {
             d.set_t_progress(t.progress);
             d.set_t_text(t.text.as_str().into());
             d.set_t_failed(t.failed);
+            d.set_t_done(t.succeeded);
             d.set_t_actions(strings(actions));
         });
         if self.page != Page::Transfer {
@@ -1631,6 +1633,10 @@ impl App {
         let t = &mut self.transfer;
         t.running = false;
         t.actions = vec![TransferAction::Done];
+        t.succeeded = matches!(
+            result,
+            Ok(Outcome::Sent { .. } | Outcome::Received { .. } | Outcome::ReceivedText(_))
+        );
         match result {
             Ok(Outcome::Sent { .. }) => {
                 t.status = "Gesendet.".into();
