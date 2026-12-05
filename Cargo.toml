@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/app"]
+# Patched upstream crates, see third_party/README.md.
+exclude = ["third_party"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,3 +16,7 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# Game controller D-pad support for Slint on Android, see third_party/README.md.
+[patch.crates-io]
+i-slint-backend-android-activity = { path = "third_party/i-slint-backend-android-activity" }

@@ -89,6 +89,19 @@ impl FocusNav {
         self.regions[from].neighbours[dir.slot()] = Some(to);
     }
 
+    /// Changes the direction in which a region's items are laid out, e.g.
+    /// when the screen turns from landscape to portrait.
+    pub fn set_axis(&mut self, region: RegionId, axis: Axis) {
+        self.regions[region].axis = axis;
+    }
+
+    /// Removes all links between regions, before linking them anew.
+    pub fn clear_links(&mut self) {
+        for r in &mut self.regions {
+            r.neighbours = [None; 4];
+        }
+    }
+
     /// Updates a region's item count, e.g. after a folder was opened.
     pub fn set_len(&mut self, region: RegionId, len: usize) {
         let r = &mut self.regions[region];
@@ -231,6 +244,24 @@ mod tests {
         nav.set_len(list, 2);
         assert_eq!(nav.focused(), (list, 1));
         assert!(!nav.focus(list, 2));
+    }
+
+    #[test]
+    fn relinking_changes_directions() {
+        let (mut nav, side, list, _) = layout();
+        nav.clear_links();
+        nav.set_axis(side, Axis::Horizontal);
+        nav.link(side, Dir::Down, list);
+        assert!(nav.move_focus(Dir::Right));
+        assert_eq!(nav.focused(), (side, 1));
+        assert!(nav.move_focus(Dir::Down));
+        assert_eq!(nav.focused(), (list, 0));
+        assert!(nav.move_focus(Dir::Up));
+        assert_eq!(nav.focused(), (side, 1));
+        // The old link to the right is gone.
+        assert!(nav.move_focus(Dir::Right));
+        assert_eq!(nav.focused(), (side, 2));
+        assert!(!nav.move_focus(Dir::Right));
     }
 
     #[test]

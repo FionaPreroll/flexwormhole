@@ -42,6 +42,9 @@ fn demo_files() -> Vec<FileEntry> {
 struct State {
     nav: FocusNav,
     files: Rc<VecModel<FileEntry>>,
+    /// Whether the regions are linked for the portrait layout; None before
+    /// the first key press.
+    narrow: Option<bool>,
 }
 
 impl State {
@@ -51,10 +54,33 @@ impl State {
         let list = nav.add_region(files.row_count(), Axis::Vertical);
         let actions = nav.add_region(2, Axis::Horizontal);
         debug_assert_eq!((sidebar, list, actions), (SIDEBAR, FILES, ACTIONS));
-        nav.link(SIDEBAR, Dir::Right, FILES);
+        let mut state = Self {
+            nav,
+            files,
+            narrow: None,
+        };
+        state.set_layout(false);
+        state
+    }
+
+    /// Links the regions to match the layout on screen. Landscape: sidebar
+    /// left of the list. Portrait: the sidebar is a button row above it.
+    fn set_layout(&mut self, narrow: bool) {
+        if self.narrow == Some(narrow) {
+            return;
+        }
+        self.narrow = Some(narrow);
+        let nav = &mut self.nav;
+        nav.clear_links();
         nav.link(FILES, Dir::Down, ACTIONS);
-        nav.link_one_way(ACTIONS, Dir::Left, SIDEBAR);
-        Self { nav, files }
+        if narrow {
+            nav.set_axis(SIDEBAR, Axis::Horizontal);
+            nav.link(SIDEBAR, Dir::Down, FILES);
+        } else {
+            nav.set_axis(SIDEBAR, Axis::Vertical);
+            nav.link(SIDEBAR, Dir::Right, FILES);
+            nav.link_one_way(ACTIONS, Dir::Left, SIDEBAR);
+        }
     }
 
     fn selected_count(&self) -> usize {
@@ -140,10 +166,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
             2 => Dir::Left,
             _ => Dir::Right,
         };
-        st.borrow_mut().nav.move_focus(dir);
-        if let Some(ui) = weak.upgrade() {
-            sync(&ui, &st.borrow());
-        }
+        let Some(ui) = weak.upgrade() else { return };
+        let mut s = st.borrow_mut();
+        s.set_layout(ui.get_narrow());
+        s.nav.move_focus(dir);
+        sync(&ui, &s);
     });
 
     let weak = ui.as_weak();

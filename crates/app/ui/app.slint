@@ -68,11 +68,91 @@ component TvButton inherits Focusable {
     }
 }
 
+// The three main actions, stacked in landscape and side by side in portrait.
+component SideColumn inherits VerticalLayout {
+    spacing: 12px;
+    alignment: start;
+    TvButton { region: Nav.sidebar; idx: 0; text: @tr("Senden"); }
+    TvButton { region: Nav.sidebar; idx: 1; text: @tr("Empfangen"); }
+    TvButton { region: Nav.sidebar; idx: 2; text: @tr("Einstellungen"); }
+}
+
+component SideRow inherits HorizontalLayout {
+    spacing: 8px;
+    TvButton { region: Nav.sidebar; idx: 0; text: @tr("Senden"); }
+    TvButton { region: Nav.sidebar; idx: 1; text: @tr("Empfangen"); }
+    TvButton { region: Nav.sidebar; idx: 2; text: @tr("Optionen"); }
+}
+
+component FileList inherits ListView {
+    in property <[FileEntry]> files;
+    property <length> row-height: 64px;
+    property <length> row-pitch: self.row-height + 8px;
+    property <int> focus-row: Nav.region == Nav.files ? Nav.index : -1;
+
+    // Keep the focused row visible while scrolling with the D-pad.
+    changed focus-row => {
+        if (self.focus-row >= 0) {
+            if (self.focus-row * self.row-pitch + self.content-y < 0) {
+                self.content-y = -self.focus-row * self.row-pitch;
+            }
+            if ((self.focus-row + 1) * self.row-pitch + self.content-y > self.visible-height) {
+                self.content-y = self.visible-height - (self.focus-row + 1) * self.row-pitch;
+            }
+        }
+    }
+
+    for file[i] in root.files: Rectangle {
+        height: root.row-pitch;
+        Focusable {
+            y: 4px;
+            height: root.row-height;
+            region: Nav.files;
+            idx: i;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 16px;
+                Text {
+                    width: 36px;
+                    text: file.selected ? "✓" : (file.is-dir ? "▸" : "·");
+                    color: file.selected ? Theme.accent : Theme.text-dim;
+                    font-size: 26px;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: file.name;
+                    color: Theme.text;
+                    font-size: 22px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: file.detail;
+                    color: Theme.text-dim;
+                    font-size: 18px;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+component ActionRow inherits HorizontalLayout {
+    in property <int> selected-count;
+    spacing: 12px;
+    TvButton { region: Nav.actions; idx: 0; text: @tr("Auswahl aufheben"); }
+    TvButton { region: Nav.actions; idx: 1; text: @tr("Senden ({})", root.selected-count); }
+}
+
 export component AppWindow inherits Window {
     in property <string> version;
     in property <[FileEntry]> files;
     in property <string> status;
     in property <int> selected-count;
+    // Portrait phones and small windows stack the layout vertically.
+    out property <bool> narrow: self.width < 720px;
 
     // D-pad: 0 up, 1 down, 2 left, 3 right.
     // Arrow keys are always accepted, so focus never leaves the app.
@@ -104,23 +184,31 @@ export component AppWindow inherits Window {
             reject
         }
 
+        // Fixed geometry, so that `narrow` (from the window width) does not
+        // feed back into the layout's size.
         VerticalLayout {
-            padding-left: Theme.safe-x;
-            padding-right: Theme.safe-x;
-            padding-top: Theme.safe-y;
-            padding-bottom: Theme.safe-y;
-            spacing: 16px;
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            padding-left: root.narrow ? 16px : Theme.safe-x;
+            padding-right: root.narrow ? 16px : Theme.safe-x;
+            padding-top: root.narrow ? 16px : Theme.safe-y;
+            padding-bottom: root.narrow ? 16px : Theme.safe-y;
+            spacing: root.narrow ? 12px : 16px;
 
             HorizontalLayout {
                 vertical-stretch: 0;
                 Text {
                     text: "Flexwormhole";
                     color: Theme.text;
-                    font-size: 34px;
+                    font-size: root.narrow ? 28px : 34px;
                     font-weight: 700;
                 }
                 Text {
-                    text: @tr("Version {}  ·  Pfeiltasten, OK, Zurück", root.version);
+                    text: root.narrow
+                        ? root.version
+                        : @tr("Version {}  ·  Pfeiltasten, OK, Zurück", root.version);
                     color: Theme.text-dim;
                     font-size: 18px;
                     horizontal-alignment: right;
@@ -128,84 +216,28 @@ export component AppWindow inherits Window {
                 }
             }
 
-            HorizontalLayout {
+            if !root.narrow: HorizontalLayout {
                 vertical-stretch: 1;
                 spacing: 24px;
-
-                VerticalLayout {
-                    width: 280px;
-                    spacing: 12px;
-                    alignment: start;
-                    TvButton { region: Nav.sidebar; idx: 0; text: @tr("Senden"); }
-                    TvButton { region: Nav.sidebar; idx: 1; text: @tr("Empfangen"); }
-                    TvButton { region: Nav.sidebar; idx: 2; text: @tr("Einstellungen"); }
-                }
-
+                SideColumn { width: 280px; }
                 VerticalLayout {
                     spacing: 12px;
-
-                    list := ListView {
-                        property <length> row-height: 64px;
-                        property <int> focus-row: Nav.region == Nav.files ? Nav.index : -1;
-                        // Keep the focused row visible while scrolling with the D-pad.
-                        changed focus-row => {
-                            if (self.focus-row >= 0) {
-                                if (self.focus-row * (self.row-height + 8px) + self.content-y < 0) {
-                                    self.content-y = -self.focus-row * (self.row-height + 8px);
-                                }
-                                if ((self.focus-row + 1) * (self.row-height + 8px) + self.content-y > self.visible-height) {
-                                    self.content-y = self.visible-height - (self.focus-row + 1) * (self.row-height + 8px);
-                                }
-                            }
-                        }
-
-                        for file[i] in root.files: Rectangle {
-                            height: list.row-height + 8px;
-                            Focusable {
-                                y: 4px;
-                                height: list.row-height;
-                                region: Nav.files;
-                                idx: i;
-                                HorizontalLayout {
-                                    padding-left: 20px;
-                                    padding-right: 20px;
-                                    spacing: 16px;
-                                    Text {
-                                        width: 36px;
-                                        text: file.selected ? "✓" : (file.is-dir ? "▸" : "·");
-                                        color: file.selected ? Theme.accent : Theme.text-dim;
-                                        font-size: 26px;
-                                        vertical-alignment: center;
-                                    }
-                                    Text {
-                                        text: file.name;
-                                        color: Theme.text;
-                                        font-size: 22px;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                    }
-                                    Text {
-                                        text: file.detail;
-                                        color: Theme.text-dim;
-                                        font-size: 18px;
-                                        horizontal-alignment: right;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    HorizontalLayout {
+                    FileList { files: root.files; }
+                    ActionRow {
                         vertical-stretch: 0;
-                        spacing: 12px;
-                        TvButton { region: Nav.actions; idx: 0; text: @tr("Auswahl aufheben"); }
-                        TvButton {
-                            region: Nav.actions;
-                            idx: 1;
-                            text: @tr("Auswahl senden ({})", root.selected-count);
-                        }
+                        selected-count: root.selected-count;
                     }
+                }
+            }
+
+            if root.narrow: VerticalLayout {
+                vertical-stretch: 1;
+                spacing: 12px;
+                SideRow { vertical-stretch: 0; }
+                FileList { files: root.files; }
+                ActionRow {
+                    vertical-stretch: 0;
+                    selected-count: root.selected-count;
                 }
             }
 
@@ -214,6 +246,7 @@ export component AppWindow inherits Window {
                 text: root.status;
                 color: Theme.text-dim;
                 font-size: 18px;
+                wrap: word-wrap;
             }
         }
     }
