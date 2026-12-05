@@ -17,6 +17,11 @@ pub struct Settings {
     pub custom_server: bool,
     pub rendezvous_url: String,
     pub transit_url: String,
+    /// GitHub build: look for updates (opt-in), "stable" or "snapshot",
+    /// and when it last looked (seconds since 1970).
+    pub update_enabled: bool,
+    pub update_channel: String,
+    pub update_checked: u64,
 }
 
 impl Default for Settings {
@@ -28,6 +33,9 @@ impl Default for Settings {
             custom_server: false,
             rendezvous_url: server.rendezvous_url,
             transit_url: server.transit_url,
+            update_enabled: false,
+            update_channel: "stable".into(),
+            update_checked: 0,
         }
     }
 }
@@ -126,6 +134,7 @@ mod tests {
             custom_server: true,
             rendezvous_url: "ws://a:4000/v1".into(),
             transit_url: "tcp://a:4001".into(),
+            ..Settings::default()
         };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path), s);

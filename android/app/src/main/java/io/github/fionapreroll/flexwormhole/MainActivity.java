@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
@@ -70,6 +71,9 @@ public class MainActivity extends NativeActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (Updater.onStatus(this, intent)) {
+            return;
+        }
         setIntent(intent);
         handleIntent(intent);
     }
@@ -209,6 +213,48 @@ public class MainActivity extends NativeActivity {
     public String downloadDir() {
         return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 .getAbsolutePath();
+    }
+
+    /** "versionName\nversionCode" of the installed APK. */
+    public String appVersion() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            long code = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            return info.versionName + "\n" + code;
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
+    // ---- Updates (only the GitHub build has a working Updater) ----
+
+    public boolean updaterAvailable() {
+        return Updater.available();
+    }
+
+    /** Fetches version.json; null on errors. Blocks: call off the UI thread. */
+    public String updateFetch(String url) {
+        return Updater.fetch(url);
+    }
+
+    /**
+     * Downloads the APK into the cache and checks it. Returns its path, or
+     * "!" and an error message. Blocks: call off the UI thread.
+     */
+    public String updateDownload(String url, String sha256) {
+        File dest = new File(getCacheDir(), "update.apk");
+        String error = Updater.download(url, sha256, dest);
+        return error == null ? dest.getAbsolutePath() : "!" + error;
+    }
+
+    /** 0 started (Android asks the user), 1 permission screen opened, 2 failed. */
+    public int updateInstall(String path) {
+        return Updater.install(this, path);
+    }
+
+    /** The installer's last error or cancellation, once; null if none. */
+    public String updateStatus() {
+        return Updater.takeStatus();
     }
 
     /** The app's private folder for settings. */

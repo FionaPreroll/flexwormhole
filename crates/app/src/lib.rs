@@ -9,6 +9,8 @@ pub mod nav;
 pub mod platform;
 pub mod qr;
 pub mod settings;
+#[cfg(feature = "self-update")]
+pub mod update;
 
 slint::include_modules!();
 

@@ -98,11 +98,25 @@ Needs Rust (Android targets come from `rust-toolchain.toml`),
 ```sh
 cargo install cargo-ndk --locked
 export ANDROID_HOME=... ANDROID_NDK_HOME=...
-scripts/build-apk.sh            # arm64-v8a and armeabi-v7a
-adb install android/app/build/outputs/apk/debug/app-debug.apk
+scripts/build-apk.sh            # arm64-v8a and armeabi-v7a, GitHub flavor
+adb install android/app/build/outputs/apk/github/debug/app-github-debug.apk
 ```
 
 CI builds the same APK on every push; download it from the run's artifacts.
+
+There are three flavors, `scripts/build-apk.sh --flavor github|fdroid|play`:
+
+| Flavor | Updates | All files access |
+| --- | --- | --- |
+| `github` (default, snapshots and releases) | opt-in updater from GitHub releases (Rust feature `self-update`, `REQUEST_INSTALL_PACKAGES`) | yes |
+| `fdroid` | by F-Droid; no updater code | yes |
+| `play` | by Google Play; no updater code (skeleton, not published) | no |
+
+Version name and code come from the last `vX.Y.Z` tag (`scripts/version.sh`):
+code = X·10000000 + Y·100000 + Z·1000 + commits since the tag, so every
+snapshot installs over the last release and the next release over every
+snapshot. Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which
+publishes the signed APK and `version.json` for the updater.
 
 ## Snapshot releases
 

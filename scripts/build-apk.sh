@@ -9,17 +9,28 @@
 # an Android SDK with platform 36 and build-tools >= 35 (ANDROID_HOME),
 # an NDK (ANDROID_NDK_HOME) and JDK 17.
 #
-# Usage: scripts/build-apk.sh [--release] [abi ...]
-#        (default ABIs: arm64-v8a armeabi-v7a)
-# The APK ends up in android/app/build/outputs/apk/{debug,release}/.
+# Usage: scripts/build-apk.sh [--release] [--flavor github|fdroid|play] [abi ...]
+#        (defaults: debug, github, ABIs arm64-v8a armeabi-v7a)
+# The APK ends up in android/app/build/outputs/apk/<flavor>/<debug|release>/.
+# Version name and code come from scripts/version.sh unless
+# FLEXWORMHOLE_VERSION_NAME and FLEXWORMHOLE_VERSION_CODE are set.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 variant=debug
-if [ "${1:-}" = "--release" ]; then
-    variant=release
-    shift
-fi
+flavor=github
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --release) variant=release; shift ;;
+        --flavor) flavor="$2"; shift 2 ;;
+        *) break ;;
+    esac
+done
+case "$flavor" in
+    github) features=(--features self-update) ;;
+    fdroid|play) features=() ;;
+    *) echo "Unknown flavor $flavor" >&2; exit 1 ;;
+esac
 abis=("$@")
 [ ${#abis[@]} -gt 0 ] || abis=(arm64-v8a armeabi-v7a)
 
@@ -37,14 +48,17 @@ if [ -z "${ANDROID_JAR:-}" ]; then
 fi
 
 cd "$root"
+if [ -z "${FLEXWORMHOLE_VERSION_CODE:-}" ]; then
+    { read -r FLEXWORMHOLE_VERSION_NAME; read -r FLEXWORMHOLE_VERSION_CODE; } < <(scripts/version.sh)
+    export FLEXWORMHOLE_VERSION_NAME FLEXWORMHOLE_VERSION_CODE
+fi
+echo "Version $FLEXWORMHOLE_VERSION_NAME ($FLEXWORMHOLE_VERSION_CODE), flavor $flavor"
+
 rm -rf android/app/src/main/jniLibs
 cargo ndk "${targets[@]}" --platform 26 -o android/app/src/main/jniLibs \
-    build --release -p flexwormhole-app --lib
+    build --release -p flexwormhole-app --lib "${features[@]}"
 
 cd android
-if [ "$variant" = release ]; then
-    ./gradlew --no-daemon assembleRelease
-else
-    ./gradlew --no-daemon assembleDebug
-fi
-ls -l "app/build/outputs/apk/$variant/"
+task="assemble${flavor^}${variant^}"
+./gradlew --no-daemon "$task"
+ls -l "app/build/outputs/apk/$flavor/$variant/"

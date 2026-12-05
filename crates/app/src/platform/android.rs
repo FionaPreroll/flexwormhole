@@ -12,7 +12,8 @@ use jni::objects::{JByteArray, JObject, JString, JValue};
 use jni::{Env, JavaVM, jni_sig, jni_str};
 
 use super::{
-    AccessScreen, CameraState, Frame, Shared, Volume, parse_frame, parse_shared, parse_volumes,
+    AccessScreen, CameraState, Frame, Shared, UpdateInstall, Volume, parse_frame, parse_shared,
+    parse_volumes,
 };
 
 /// The JavaVM and the activity object, as android-activity hands them out.
@@ -147,6 +148,81 @@ pub fn download_dir() -> PathBuf {
     call_string("downloadDir", jni_str!("downloadDir"))
         .map(PathBuf::from)
         .unwrap_or_else(|| "/storage/emulated/0/Download".into())
+}
+
+fn call_string_args(
+    name: &'static str,
+    method: &jni::strings::JNIStr,
+    args: &[&str],
+) -> Option<String> {
+    with_activity(name, |env, a| {
+        let mut strings = Vec::new();
+        for arg in args {
+            strings.push(JString::new(env, arg)?);
+        }
+        let values: Vec<JValue> = strings.iter().map(|s| JValue::Object(s)).collect();
+        let sig = match args.len() {
+            1 => jni_sig!("(Ljava/lang/String;)Ljava/lang/String;"),
+            _ => jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
+        };
+        let obj = env.call_method(a, method, sig, &values)?.l()?;
+        if obj.is_null() {
+            return Ok(None);
+        }
+        let s = env.cast_local::<JString>(obj)?;
+        Ok(Some(s.try_to_string(env)?))
+    })
+    .flatten()
+}
+
+/// Name and code of the installed APK.
+pub fn app_version() -> Option<(String, i64)> {
+    let s = call_string("appVersion", jni_str!("appVersion"))?;
+    let (name, code) = s.split_once('\n')?;
+    Some((name.to_string(), code.trim().parse().ok()?))
+}
+
+/// True in the GitHub build, which can update itself.
+pub fn updater_available() -> bool {
+    call_bool("updaterAvailable", jni_str!("updaterAvailable"))
+}
+
+/// Fetches a small text file over https; blocks.
+pub fn update_fetch(url: &str) -> Option<String> {
+    call_string_args("updateFetch", jni_str!("updateFetch"), &[url])
+}
+
+/// Downloads and checks an update APK; blocks. Returns its path.
+pub fn update_download(url: &str, sha256: &str) -> Result<PathBuf, String> {
+    match call_string_args("updateDownload", jni_str!("updateDownload"), &[url, sha256]) {
+        Some(s) if s.starts_with('!') => Err(s[1..].to_string()),
+        Some(s) => Ok(s.into()),
+        None => Err("Download fehlgeschlagen".into()),
+    }
+}
+
+/// Hands the APK to Android's installer.
+pub fn update_install(path: &Path) -> UpdateInstall {
+    let code = with_activity("updateInstall", |env, a| {
+        let arg = JString::new(env, path.to_string_lossy())?;
+        env.call_method(
+            a,
+            jni_str!("updateInstall"),
+            jni_sig!("(Ljava/lang/String;)I"),
+            &[JValue::Object(&arg)],
+        )?
+        .i()
+    });
+    match code {
+        Some(0) => UpdateInstall::Started,
+        Some(1) => UpdateInstall::NeedsPermission,
+        _ => UpdateInstall::Failed,
+    }
+}
+
+/// The installer's last error or cancellation, once.
+pub fn update_status() -> Option<String> {
+    call_string("updateStatus", jni_str!("updateStatus"))
 }
 
 pub fn config_dir() -> PathBuf {

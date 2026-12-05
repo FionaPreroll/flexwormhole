@@ -16,6 +16,11 @@ crate-type = ["rlib", "cdylib"]
 name = "flexwormhole"
 path = "src/main.rs"
 
+[features]
+# The opt-in updater of the GitHub build. Off for F-Droid and Google Play,
+# which update the app themselves (scripts/build-apk.sh --flavor).
+self-update = []
+
 [dependencies]
 flexwormhole-core = { path = "../core" }
 futures = "0.3"

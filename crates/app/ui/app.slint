@@ -608,14 +608,21 @@ component SettingsPage inherits Flickable {
                 font-size: root.narrow ? 14 * Ui.u : 16 * Ui.u;
                 wrap: word-wrap;
             }
-            if row.kind == 1 || row.kind == 2: SettingButton {
+            if row.kind == 1 || row.kind == 2: btn := SettingButton {
                 item: row;
                 narrow: root.narrow;
                 region: Nav.settings;
                 idx: row.idx;
-                init => {
-                    if (self.focused) {
-                        root.reveal(self.absolute-position.y - root.absolute-position.y, self.height);
+                // When the page opens, scroll to the focused row once the
+                // layout has settled.
+                Timer {
+                    interval: 30ms;
+                    running: true;
+                    triggered => {
+                        self.running = false;
+                        if (btn.focused) {
+                            root.reveal(btn.absolute-position.y - root.absolute-position.y, btn.height);
+                        }
                     }
                 }
                 changed focused => {
