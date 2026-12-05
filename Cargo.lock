@@ -1072,6 +1072,7 @@ name = "flexwormhole-app"
 version = "0.1.0"
 dependencies = [
  "flexwormhole-core",
+ "i-slint-backend-android-activity",
  "slint",
  "slint-build",
 ]

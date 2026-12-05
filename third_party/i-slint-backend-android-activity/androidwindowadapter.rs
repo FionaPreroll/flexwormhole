@@ -922,7 +922,19 @@ impl AndroidWindowAdapter {
             // Dead-key press/release: the accent is stashed until the next key.
             // Swallow the event so nothing gets typed in the meantime.
             LayoutKey::Consumed => return None,
-            LayoutKey::Fallback => map_key_code(key_event.key_code())?,
+            LayoutKey::Fallback => match map_key_code(key_event.key_code()) {
+                Some(text) => text,
+                None => {
+                    // Flexwormhole patch: remember unmapped keys for diagnosis.
+                    if matches!(key_event.action(), KeyAction::Down) {
+                        crate::LAST_UNMAPPED_KEY.store(
+                            u32::from(key_event.key_code()),
+                            std::sync::atomic::Ordering::Relaxed,
+                        );
+                    }
+                    return None;
+                }
+            },
         };
         let repeat = key_event.repeat_count() > 0;
         match key_event.action() {

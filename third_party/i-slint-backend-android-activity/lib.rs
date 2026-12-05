@@ -10,6 +10,10 @@
 #![cfg_attr(slint_nightly_test, warn(non_exhaustive_omitted_patterns))]
 
 mod androidwindowadapter;
+
+/// Flexwormhole patch: Android key code of the last pressed key that Slint
+/// has no mapping for (0 if none), so the app can show it for diagnosis.
+pub static LAST_UNMAPPED_KEY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 mod javahelper;
 mod vsync;
 

@@ -21,6 +21,8 @@ export global Nav {
 
     in property <int> region;
     in property <int> index;
+    // True for a moment after OK/A or a tap, to flash the focused item.
+    in property <bool> pressed;
 
     // Touch or mouse click on an item.
     callback clicked(int /* region */, int /* index */);
@@ -45,7 +47,8 @@ component Focusable inherits Rectangle {
     out property <bool> focused: Nav.region == region && Nav.index == idx;
 
     border-radius: 10px;
-    background: focused ? Theme.surface-focused : Theme.surface;
+    background: focused && Nav.pressed ? Theme.accent.darker(30%)
+        : focused ? Theme.surface-focused : Theme.surface;
     border-width: focused ? Theme.focus-ring : 0px;
     border-color: Theme.accent;
     animate background, border-width { duration: 120ms; }
@@ -151,6 +154,8 @@ export component AppWindow inherits Window {
     in property <[FileEntry]> files;
     in property <string> status;
     in property <int> selected-count;
+    // Short message shown over the UI for a few seconds; empty hides it.
+    in property <string> toast;
     // Portrait phones and small windows stack the layout vertically.
     out property <bool> narrow: self.width < 720px;
 
@@ -247,6 +252,25 @@ export component AppWindow inherits Window {
                 color: Theme.text-dim;
                 font-size: 18px;
                 wrap: word-wrap;
+            }
+        }
+
+        if root.toast != "": Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - (root.narrow ? 96px : 120px);
+            width: min(parent.width - 32px, toast-text.preferred-width + 48px);
+            height: toast-text.preferred-height + 28px;
+            border-radius: 12px;
+            background: Theme.accent;
+            toast-text := Text {
+                width: parent.width - 48px;
+                text: root.toast;
+                color: Theme.background;
+                font-size: 22px;
+                font-weight: 600;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                vertical-alignment: center;
             }
         }
     }

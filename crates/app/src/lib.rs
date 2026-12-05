@@ -7,7 +7,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use nav::{Axis, Dir, FocusNav, RegionId};
-use slint::{ComponentHandle, Model, SharedString, VecModel};
+use std::time::Duration;
+
+use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
 
 slint::include_modules!();
 
@@ -138,6 +140,51 @@ impl State {
     }
 }
 
+/// Visible response to OK, A or a tap: the focused item flashes and the
+/// message shows over the UI for a few seconds.
+struct Feedback {
+    flash: Timer,
+    toast: Timer,
+}
+
+impl Feedback {
+    fn new() -> Self {
+        Self {
+            flash: Timer::default(),
+            toast: Timer::default(),
+        }
+    }
+
+    fn flash(&self, ui: &AppWindow) {
+        ui.global::<Nav>().set_pressed(true);
+        let weak = ui.as_weak();
+        self.flash.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(180),
+            move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.global::<Nav>().set_pressed(false);
+                }
+            },
+        );
+    }
+
+    fn show(&self, ui: &AppWindow, msg: &str) {
+        ui.set_status(msg.into());
+        ui.set_toast(msg.into());
+        let weak = ui.as_weak();
+        self.toast.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(2500),
+            move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_toast(SharedString::new());
+                }
+            },
+        );
+    }
+}
+
 fn sync(ui: &AppWindow, state: &State) {
     let (region, index) = state.nav.focused();
     let nav = ui.global::<Nav>();
@@ -156,6 +203,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.set_files(files.into());
     ui.set_status("Bereit".into());
     sync(&ui, &state.borrow());
+    let feedback = Rc::new(Feedback::new());
 
     let weak = ui.as_weak();
     let st = state.clone();
@@ -175,12 +223,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
     let weak = ui.as_weak();
     let st = state.clone();
+    let fb = feedback.clone();
     ui.on_activate(move || {
+        let Some(ui) = weak.upgrade() else { return };
         let msg = st.borrow_mut().activate();
-        if let Some(ui) = weak.upgrade() {
-            ui.set_status(msg.into());
-            sync(&ui, &st.borrow());
-        }
+        sync(&ui, &st.borrow());
+        fb.flash(&ui);
+        fb.show(&ui, &msg);
     });
 
     let weak = ui.as_weak();
@@ -195,15 +244,40 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
     let weak = ui.as_weak();
     let st = state.clone();
+    let fb = feedback.clone();
     ui.global::<Nav>().on_clicked(move |region, index| {
         let Some(ui) = weak.upgrade() else { return };
         let mut s = st.borrow_mut();
         if s.nav.focus(region as usize, index as usize) {
             let msg = s.activate();
-            ui.set_status(msg.into());
+            sync(&ui, &s);
+            fb.flash(&ui);
+            fb.show(&ui, &msg);
         }
-        sync(&ui, &s);
     });
+
+    // Prototype diagnosis: show keys that reach the app without a mapping,
+    // e.g. buttons of an unusual game controller.
+    #[cfg(target_os = "android")]
+    let _unmapped_keys = {
+        let weak = ui.as_weak();
+        let fb = feedback.clone();
+        let timer = Timer::default();
+        timer.start(TimerMode::Repeated, Duration::from_millis(300), move || {
+            use std::sync::atomic::Ordering;
+            let code =
+                i_slint_backend_android_activity::LAST_UNMAPPED_KEY.swap(0, Ordering::Relaxed);
+            if code != 0
+                && let Some(ui) = weak.upgrade()
+            {
+                fb.show(
+                    &ui,
+                    &format!("Taste ohne Funktion (Android-Keycode {code})"),
+                );
+            }
+        });
+        timer
+    };
 
     ui.run()
 }

@@ -21,6 +21,8 @@ flexwormhole-core = { path = "../core" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06"] }
+# Patched copy from third_party/, read for key diagnostics.
+i-slint-backend-android-activity = "=1.19.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
