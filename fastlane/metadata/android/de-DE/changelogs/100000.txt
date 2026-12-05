@@ -1,0 +1,1 @@
+Erste Version: Dateien, Ordner und Text per Magic Wormhole senden und empfangen, ganz mit der Fernbedienung. Eigener Dateibrowser, Code-Eingabe mit Vorschlägen, QR-Code anzeigen und scannen, Zwischenablage, Teilen-Menü, Übertragung im Hintergrund. Einstellungen für Empfangsordner und eigene Server.

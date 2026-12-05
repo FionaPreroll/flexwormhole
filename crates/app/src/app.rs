@@ -580,6 +580,14 @@ impl App {
                 Axis::Vertical
             },
         );
+        // Portrait shows these buttons in two columns.
+        let buttons = if self.narrow {
+            Axis::Grid(2)
+        } else {
+            Axis::Horizontal
+        };
+        nav.set_axis(SEND_ACTIONS, buttons);
+        nav.set_axis(RECV_ACTIONS, buttons);
         let to_page = if self.narrow { Dir::Down } else { Dir::Right };
         let column: &[RegionId] = match self.page {
             Page::Send => &[ACCESS, FILES, SEND_ACTIONS],
@@ -950,6 +958,11 @@ impl App {
     fn code_edited(&mut self) {
         let code = self.code();
         self.suggestions = code_entry::suggestions(&code);
+        // Portrait has room for three suggestion buttons.
+        let narrow = self.ui.upgrade().is_some_and(|ui| ui.get_narrow());
+        if narrow {
+            self.suggestions.truncate(3);
+        }
         let words: Vec<&str> = self
             .suggestions
             .iter()

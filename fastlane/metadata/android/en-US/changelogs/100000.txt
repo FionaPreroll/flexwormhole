@@ -1,0 +1,1 @@
+First version: send and receive files, folders and text with Magic Wormhole, entirely by remote. Built-in file browser, code entry with suggestions, QR code display and scanning, clipboard, share menu, background transfers. Settings for the receive folder and own servers.

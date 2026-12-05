@@ -1,0 +1,23 @@
+Flexwormhole schickt Dateien, Ordner und Text sicher von Gerät zu Gerät, mit dem Magic-Wormhole-Protokoll. Der Empfänger gibt einen kurzen Code wie 7-guitarist-revenge ein oder scannt den QR-Code, und die Übertragung läuft Ende-zu-Ende-verschlüsselt. Die Gegenstelle kann jede Magic-Wormhole-App sein, zum Beispiel das Kommandozeilenprogramm wormhole am Computer.
+
+Gebaut ist die App für Android-TV-Boxen und Fernseher, die keine Dateiauswahl haben und nur mit der Fernbedienung bedient werden. Sie läuft genauso auf Handys und Tablets, mit Touch oder Gamecontroller, im Quer- und im Hochformat.
+
+<b>Funktionen</b>
+<ul>
+<li>Eigener Dateibrowser für internen Speicher, Download-Ordner, SD-Karten und USB-Sticks; mehrere Dateien oder ganze Ordner senden</li>
+<li>Bedienung komplett per Steuerkreuz, OK und Zurück</li>
+<li>Code-Eingabe mit Bildschirmtastatur und Wortvorschlägen, Einfügen aus der Zwischenablage oder QR-Code scannen</li>
+<li>QR-Code zu jedem Code</li>
+<li>Zwischenablage senden und empfangenen Text kopieren oder als Datei speichern</li>
+<li>Im Teilen-Menü anderer Apps</li>
+<li>Übertragungen laufen im Hintergrund weiter, mit Fortschritt in der Benachrichtigung</li>
+<li>Empfangsordner und eigene Server einstellbar</li>
+</ul>
+
+<b>Berechtigungen</b>
+Für den Dateibrowser braucht die App „Zugriff auf alle Dateien“. Wo die Box dafür keine Einstellungsseite hat, hilft die App-Info oder adb; die App erklärt beides. Die Kamera dient nur zum Scannen von QR-Codes.
+
+<b>Datenschutz</b>
+Flexwormhole sammelt keine Daten. Die Vermittlungs- und Relay-Server des Magic-Wormhole-Projekts sehen IP-Adressen und verschlüsselte Daten, aber keine Inhalte. Eigene Server lassen sich eintragen.
+
+Freie Software unter der GPL-3.0, Quellcode auf GitHub.

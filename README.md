@@ -157,6 +157,13 @@ Android app with its licence text; the app shows it under Einstellungen.
 Regenerate it with `scripts/update-licenses.sh` (needs
 `cargo install cargo-about --features cli`) when dependencies change.
 
+## Store listing
+
+`fastlane/metadata/android/` holds the texts (de-DE, en-US), changelogs
+(`changelogs/<versionCode>.txt`), icon, banners and screenshots in the layout
+F-Droid reads. `scripts/make-store-images.py` redraws icon and banners; the
+screenshots come from the desktop build.
+
 ## Privacy
 
 Flexwormhole collects no data. See [PRIVACY.md](PRIVACY.md) for what the
