@@ -4,22 +4,25 @@ Send and receive files with the [magic-wormhole](https://magic-wormhole.readthed
 protocol on Android, built for TV boxes that have no system file picker and
 are driven by a remote control (D-pad).
 
-Written in Rust with [Slint](https://slint.dev). Status: **milestone 1**, a
-prototype that checks D-pad navigation on real TV hardware. It cannot transfer
-files yet.
+Written in Rust with [Slint](https://slint.dev). Status: **milestone 2**. The
+transfer core sends and receives files, folders and text, tested against the
+`wormhole` CLI, but the app's UI does not use it yet.
 
 ## Plan
 
-1. Skeleton and D-pad prototype (this)
+1. Skeleton and D-pad prototype (done)
 2. Transfer core: port the magic-wormhole send/receive code from
-   [wormhole-app/wormhole](https://github.com/wormhole-app/wormhole), test it
-   against the `wormhole` CLI
+   [wormhole-app/wormhole](https://github.com/wormhole-app/wormhole), plus
+   text messages, tested against the `wormhole` CLI (done)
 3. Built-in file browser (internal storage, USB, SD) using "All files access"
    (`MANAGE_EXTERNAL_STORAGE`), with an adb fallback for boxes that lack the
    settings screen
-4. Send and receive by remote: code entry with word completion, receive code
-   shown as a QR code
-5. Foreground service for long transfers, release APK, maybe F-Droid
+4. Send and receive by remote: code entry with word completion, code shown as
+   a QR code
+5. Clipboard as source and target (text messages), entry in Android's share
+   menu for files, media and text
+6. QR code scanning with the camera
+7. Foreground service for long transfers, maybe F-Droid
 
 ## Try it on the desktop
 
@@ -29,6 +32,21 @@ cargo run -p flexwormhole-app
 
 Arrow keys move the focus, Enter selects, Escape works like the remote's Back
 button.
+
+## Try the transfer core
+
+`crates/core/examples/fwh.rs` is a small command line that talks to the
+`wormhole` CLI or to itself:
+
+```sh
+cargo run -p flexwormhole-core --example fwh -- send some/file or/folder
+cargo run -p flexwormhole-core --example fwh -- send-text "hello"
+cargo run -p flexwormhole-core --example fwh -- receive 7-guitarist-revenge ./in
+cargo run -p flexwormhole-core --example fwh -- complete 7-gui
+```
+
+`FWH_RENDEZVOUS` and `FWH_TRANSIT` select other servers, e.g. local ones
+from `magic-wormhole-mailbox-server` and `magic-wormhole-transit-relay`.
 
 ## Build the APK
 

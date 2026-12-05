@@ -20,3 +20,20 @@ TV remotes send real D-pad keys and worked without the patch.
 Plan: offer the change upstream to Slint and drop this copy once a Slint
 release contains it. When updating Slint, update this copy to the same
 version (the crate is pinned with `=`).
+
+## magic-wormhole 0.8.1
+
+Copy of the magic-wormhole crate from crates.io, licensed under EUPL-1.2
+(see its `LICENSE`). Left out of the copy: tests, man page, Cargo.lock and
+maintainer files. Changes, all marked "Flexwormhole patch":
+
+- `transfer::request_file_or_text` receives a file offer or a text message
+  (as `wormhole send --text` sends it). The crate's `request_file` rejects
+  text messages, but Flexwormhole needs them to fill the clipboard. It waits
+  for the sender's first message before sending its own transit hints,
+  since a text sender expects none (`src/transfer/v1.rs`).
+- `transfer::send_text` sends a text message (`src/transfer/v1.rs`).
+- `src/util.rs`: deprecation warnings of the `time` crate silenced.
+
+Plan: offer text messages upstream and drop this copy once a release
+supports them.
