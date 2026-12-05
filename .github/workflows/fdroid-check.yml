@@ -35,9 +35,17 @@ jobs:
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           scripts/build-apk.sh --release --flavor fdroid arm64-v8a 2>&1 | tee "$RUNNER_TEMP/build.log"
-      - name: What the Skia build downloaded
+      - name: What the Skia build did
         if: always()
-        run: grep -iE "download|fetch|https?://" "$RUNNER_TEMP/build.log" | sort -u | head -100 || true
+        # Cargo hides build-script output; it is kept in the target dir.
+        run: |
+          for d in target/*/release/build/skia-bindings-*/; do
+            [ -f "$d/output" ] || continue
+            echo "== $d"
+            grep -iE "download|fetch|git|https?://|binar|ninja|full build|skia" "$d/output" | sort -u | head -60
+            echo "-- ninja files:"; find "$d/out" -name '*.ninja' 2>/dev/null | wc -l
+            echo "-- object files:"; find "$d/out" -name '*.o' 2>/dev/null | wc -l
+          done
       - uses: actions/upload-artifact@v5
         if: always()
         with:
