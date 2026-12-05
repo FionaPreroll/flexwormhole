@@ -36,8 +36,11 @@ const SETTINGS: RegionId = 8;
 const TRANSFER_ACTIONS: RegionId = 9;
 const SCAN_ACTIONS: RegionId = 10;
 
-const ADB_HINT: &str = "Ohne Einstellungsseite (manche TV-Boxen): per adb erlauben mit \
+const ACCESS_HINT: &str = "Klappt „Zugriff erlauben“ nicht (manche TV-Boxen): „App-Info öffnen“, \
+    dann unter Berechtigungen „Zugriff auf alle Dateien“ erlauben. Oder per adb: \
     adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow";
+const APP_INFO_HINT: &str =
+    "App-Info geöffnet: unter Berechtigungen „Zugriff auf alle Dateien“ erlauben.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -450,7 +453,8 @@ impl App {
                     self.send_action(action);
                 }
             }
-            ACCESS => self.request_access(),
+            ACCESS if index == 0 => self.request_access(),
+            ACCESS => self.open_app_info(),
             CODE => self.with_ui(|ui| {
                 let data = ui.global::<Data>();
                 data.set_code_focus_request(data.get_code_focus_request() + 1);
@@ -497,6 +501,8 @@ impl App {
                 name: e.name.as_str().into(),
                 detail: e.detail.as_str().into(),
                 kind: match e.kind {
+                    Kind::Volume if e.path == self.downloads => 4,
+                    Kind::Volume if self.browser.is_removable(&e.path) => 5,
                     Kind::Volume => 0,
                     Kind::Parent => 1,
                     Kind::Dir => 2,
@@ -538,21 +544,37 @@ impl App {
 
     fn refresh_access(&mut self) {
         let missing = !self.access;
-        self.nav.set_len(ACCESS, if missing { 1 } else { 0 });
+        let labels: &[&str] = if cfg!(target_os = "android") {
+            &["Zugriff erlauben", "App-Info öffnen"]
+        } else {
+            &["Zugriff erlauben"]
+        };
+        self.nav
+            .set_len(ACCESS, if missing { labels.len() } else { 0 });
         self.with_ui(|ui| {
             let data = ui.global::<Data>();
             data.set_access_missing(missing);
-            data.set_access_actions(strings(["Zugriff erlauben"]));
-            data.set_access_hint(ADB_HINT.into());
+            data.set_access_actions(strings(labels.iter().copied()));
+            data.set_access_hint(ACCESS_HINT.into());
         });
         self.relink();
     }
 
     fn request_access(&mut self) {
-        if !platform::request_all_files_access() {
-            self.toast(
-                "Keine Einstellungsseite für den Vollzugriff gefunden. Siehe Hinweis zu adb.",
-            );
+        match platform::request_all_files_access() {
+            platform::AccessScreen::AllFilesAccess => {}
+            platform::AccessScreen::AppInfo => self.toast(APP_INFO_HINT),
+            platform::AccessScreen::None => {
+                self.toast("Keine Einstellungsseite gefunden. Bleibt nur adb, siehe Hinweis.")
+            }
+        }
+    }
+
+    fn open_app_info(&mut self) {
+        if platform::open_app_settings() {
+            self.toast(APP_INFO_HINT);
+        } else {
+            self.toast("Die App-Info lässt sich nicht öffnen.");
         }
     }
 
@@ -747,8 +769,8 @@ impl App {
         );
         if cfg!(target_os = "android") {
             add(
-                "App-Einstellungen",
-                "Berechtigungen, Kamera, Benachrichtigungen".into(),
+                "App-Info öffnen",
+                "Berechtigungen: Zugriff auf alle Dateien, Kamera, Benachrichtigungen".into(),
                 SettingAction::AppSettings,
             );
         }
@@ -795,11 +817,7 @@ impl App {
                     self.request_access();
                 }
             }
-            SettingAction::AppSettings => {
-                if !platform::open_app_settings() {
-                    self.toast("Die App-Einstellungen lassen sich nicht öffnen.");
-                }
-            }
+            SettingAction::AppSettings => self.open_app_info(),
             SettingAction::None => {}
         }
     }

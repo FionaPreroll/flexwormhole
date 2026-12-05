@@ -8,7 +8,8 @@
 export struct FileEntry {
     name: string,
     detail: string,
-    // 0 volume, 1 parent folder, 2 folder, 3 file
+    // 0 storage volume, 1 parent folder, 2 folder, 3 file,
+    // 4 the Download folder, 5 removable volume (USB, SD)
     kind: int,
     selected: bool,
 }
@@ -110,6 +111,28 @@ global Theme {
     // TV overscan-safe margin (5% of 1280x720).
     out property <length> safe-x: 48px;
     out property <length> safe-y: 27px;
+}
+
+// Black-and-white line icons, drawn as vector paths so that they need no
+// font glyphs (TV boxes often lack symbol fonts). 24x24 grid.
+component Icon inherits Path {
+    in property <string> name;
+    in property <color> color: Theme.text;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: root.color;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    commands: root.name == "folder" ? "M3 6.5 C3 5.7 3.7 5 4.5 5 L9.5 5 L11.5 7 L19.5 7 C20.3 7 21 7.7 21 8.5 L21 17.5 C21 18.3 20.3 19 19.5 19 L4.5 19 C3.7 19 3 18.3 3 17.5 Z"
+        : root.name == "file" ? "M6 3 L14 3 L19 8 L19 21 L6 21 Z M14 3 L14 8 L19 8 M9 13 L16 13 M9 17 L16 17"
+        : root.name == "parent" ? "M12 19 L12 6 M6.5 11.5 L12 6 L17.5 11.5"
+        : root.name == "storage" ? "M3 14 L6 5 L18 5 L21 14 L21 19 L3 19 Z M3 14 L21 14 M16.5 16.5 L18 16.5"
+        : root.name == "usb" ? "M9 3 L15 3 L15 8 L9 8 Z M7 8 L17 8 L17 17 C17 19.2 15.2 21 13 21 L11 21 C8.8 21 7 19.2 7 17 Z M11 5 L11 6 M13 5 L13 6"
+        : root.name == "download" ? "M12 3 L12 15 M7 10 L12 15 L17 10 M4 20 L20 20"
+        : root.name == "check" ? "M5 12.5 L10 17.5 L19.5 7"
+        : root.name == "backspace" ? "M9 5 L20 5 C20.6 5 21 5.4 21 6 L21 18 C21 18.6 20.6 19 20 19 L9 19 L3 12 Z M12 9 L17 14 M17 9 L12 14"
+        : "";
 }
 
 component Focusable inherits Rectangle {
@@ -219,15 +242,20 @@ component FileList inherits FocusList {
             padding-left: 16px;
             padding-right: 16px;
             spacing: 12px;
-            Text {
+            Rectangle {
                 width: 32px;
-                text: file.selected ? "✓"
-                    : file.kind == 0 ? "■"
-                    : file.kind == 1 ? "↑"
-                    : file.kind == 2 ? "▸" : "·";
-                color: file.selected ? Theme.accent : Theme.text-dim;
-                font-size: 24px;
-                vertical-alignment: center;
+                Icon {
+                    width: 28px;
+                    height: 28px;
+                    name: file.selected ? "check"
+                        : file.kind == 0 ? "storage"
+                        : file.kind == 1 ? "parent"
+                        : file.kind == 2 ? "folder"
+                        : file.kind == 4 ? "download"
+                        : file.kind == 5 ? "usb" : "file";
+                    color: file.selected ? Theme.accent : Theme.text;
+                    stroke-width: file.selected ? 3px : 2px;
+                }
             }
             VerticalLayout {
                 alignment: center;
@@ -237,7 +265,7 @@ component FileList inherits FocusList {
                     font-size: root.narrow ? 18px : 22px;
                     overflow: elide;
                 }
-                if file.kind == 0: Text {
+                if file.kind == 0 || file.kind >= 4: Text {
                     text: file.detail;
                     color: Theme.text-dim;
                     font-size: 14px;
@@ -359,12 +387,17 @@ component Keyboard inherits Rectangle {
         height: root.key-height;
         region: Nav.keys;
         idx: i;
-        Text {
+        if key != "⌫": Text {
             text: key;
             color: Theme.text;
             font-size: 24px;
             horizontal-alignment: center;
             vertical-alignment: center;
+        }
+        if key == "⌫": Icon {
+            width: 30px;
+            height: 30px;
+            name: "backspace";
         }
     }
 }

@@ -39,6 +39,15 @@ pub enum Shared {
     Code(String),
 }
 
+/// Which settings screen request_all_files_access() opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessScreen {
+    AllFilesAccess,
+    /// The app's info page, since the device lacks the other one.
+    AppInfo,
+    None,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CameraState {
     Stopped,
