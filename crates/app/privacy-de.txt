@@ -1,0 +1,25 @@
+Flexwormhole sammelt keine Daten. Es gibt kein Konto, keine Werbung, keine Analyse und keinen eigenen Server. Diese Seite erklärt, wer bei einer Übertragung was sieht. Dieselbe Erklärung steht in PRIVACY.md im Quellcode.
+
+Übertragene Dateien und Texte
+Sie werden Ende-zu-Ende-verschlüsselt. Der Schlüssel entsteht aus dem Wormhole-Code, den nur Sender und Empfänger kennen. Kein Server kann den Inhalt lesen.
+
+Vermittlungsserver
+Damit sich zwei Geräte finden, verbinden sich beide mit einem Vermittlungsserver (Rendezvous). Standard ist relay.magic-wormhole.io, betrieben vom magic-wormhole-Projekt. Der Server sieht die IP-Adressen, den Zeitpunkt, die Zahl am Anfang des Codes und verschlüsselte Nachrichten. Er sieht weder Dateinamen noch Inhalte.
+
+Relay-Server
+Klappt keine direkte Verbindung zwischen den Geräten, laufen die verschlüsselten Daten über einen Relay-Server (Standard: transit.magic-wormhole.io). Er sieht die IP-Adressen und die Datenmenge, nicht den Inhalt.
+
+Eigene Server
+In den Einstellungen lassen sich eigene Server eintragen. Dann gelten die Regeln ihres Betreibers.
+
+Berechtigungen
+Kamera: nur zum Lesen von QR-Codes. Die Bilder werden auf dem Gerät ausgewertet und nicht gespeichert oder gesendet.
+Zugriff auf alle Dateien: nur, um Dateien zum Senden auszuwählen und Empfangenes in den gewählten Ordner zu speichern.
+Benachrichtigungen: zeigen den Fortschritt einer Übertragung.
+Internet und WLAN-Status: für die Übertragung selbst.
+
+Gespeicherte Daten
+Die Einstellungen (Empfangsordner, Server) liegen nur auf dem Gerät. Empfangene Dateien liegen im gewählten Ordner. Geteilte Dateien werden für die Übertragung kurz in den privaten Zwischenspeicher der App kopiert.
+
+Kontakt
+Fragen und Fehlermeldungen: https://github.com/FionaPreroll/flexwormhole/issues

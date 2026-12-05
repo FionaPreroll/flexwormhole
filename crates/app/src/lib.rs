@@ -8,6 +8,7 @@ pub mod jobs;
 pub mod nav;
 pub mod platform;
 pub mod qr;
+pub mod settings;
 
 slint::include_modules!();
 

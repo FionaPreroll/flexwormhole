@@ -14,9 +14,23 @@ export struct FileEntry {
     selected: bool,
 }
 
-export struct SettingItem {
+export struct KeyCap {
+    label: string,
+    row: int,
+    // Position and width in key units; a row is 13 units wide.
+    x: float,
+    width: float,
+}
+
+export struct SettingRow {
+    // 0 section heading, 1 action (opens a page or runs something),
+    // 2 switch, 3 hint text (not focusable)
+    kind: int,
     title: string,
-    detail: string,
+    value: string,
+    on: bool,
+    // Focus index in Nav.settings; -1 for headings and hints.
+    idx: int,
 }
 
 export global Nav {
@@ -32,6 +46,7 @@ export global Nav {
     out property <int> settings: 8;
     out property <int> transfer-actions: 9;
     out property <int> scan-actions: 10;
+    out property <int> sub-actions: 11;
 
     in property <int> region;
     in property <int> index;
@@ -43,7 +58,8 @@ export global Nav {
 }
 
 export global Data {
-    // 0 send, 1 receive, 2 settings, 3 transfer, 4 QR scanner
+    // 0 send, 1 receive, 2 settings, 3 transfer, 4 QR scanner,
+    // 5 text, 6 edit, 7 folder choice (sub-pages of the settings)
     in property <int> page;
     in property <string> version;
     in property <string> status;
@@ -61,14 +77,25 @@ export global Data {
     // Receive page
     in-out property <string> code;
     in property <[string]> suggestions;
-    in property <[string]> keys;
+    in property <[KeyCap]> keys;
     in property <[string]> recv-actions;
     in property <string> receive-dir;
     // Incremented to put the keyboard focus into the code field.
     in property <int> code-focus-request;
 
     // Settings page
-    in property <[SettingItem]> settings;
+    in property <[SettingRow]> settings;
+
+    // Sub-pages of the settings: long text, address entry, folder choice
+    in property <string> sub-title;
+    in property <string> sub-text;
+    in property <image> sub-qr;
+    in property <bool> sub-has-qr;
+    in property <[string]> sub-actions;
+    // Incremented to scroll the text page; sub-scroll-dir: -1 up, 1 down.
+    in property <int> sub-scroll-request;
+    in property <int> sub-scroll-dir;
+    in-out property <string> edit-text;
 
     // Transfer page
     in property <string> t-title;
@@ -91,6 +118,8 @@ export global Data {
     callback code-edited();
     // Enter in the code field.
     callback code-accepted();
+    // Enter in the address field.
+    callback edit-accepted();
     // The code field gained or lost the keyboard focus.
     callback code-focus(bool);
     // Arrow key or Back in the code field: give the focus back to the
@@ -140,6 +169,7 @@ component Icon inherits Path {
         : root.name == "usb" ? "M9 3 L15 3 L15 8 L9 8 Z M7 8 L17 8 L17 17 C17 19.2 15.2 21 13 21 L11 21 C8.8 21 7 19.2 7 17 Z M11 5 L11 6 M13 5 L13 6"
         : root.name == "download" ? "M12 3 L12 15 M7 10 L12 15 L17 10 M4 20 L20 20"
         : root.name == "check" ? "M5 12.5 L10 17.5 L19.5 7"
+        : root.name == "chevron" ? "M9.5 5.5 L16 12 L9.5 18.5"
         : root.name == "backspace" ? "M9 5 L20 5 C20.6 5 21 5.4 21 6 L21 18 C21 18.6 20.6 19 20 19 L9 19 L3 12 Z M12 9 L17 14 M17 9 L12 14"
         : "";
 }
@@ -206,9 +236,9 @@ component SideColumn inherits VerticalLayout {
 
 component SideRow inherits HorizontalLayout {
     spacing: 8 * Ui.u;
-    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; font-size: 18 * Ui.u; }
-    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; font-size: 18 * Ui.u; }
-    TvButton { region: Nav.sidebar; idx: 2; text: "Optionen"; font-size: 18 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; font-size: 16 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; font-size: 16 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 2; text: "Einstellungen"; font-size: 16 * Ui.u; }
 }
 
 // A list of focusable rows that scrolls the focused row into view.
@@ -341,26 +371,37 @@ component SendPage inherits VerticalLayout {
     }
 }
 
+// Text field for the code (receive page) or an address (edit page).
+// OK focuses the TextInput, which brings up the system keyboard on phones.
 component CodeField inherits Focusable {
     in property <bool> narrow;
+    in-out property <string> value;
+    in property <string> placeholder;
+    in property <length> font-size: root.narrow ? 24 * Ui.u : 32 * Ui.u;
+    callback edited();
+    callback accepted();
     region: Nav.code;
     idx: 0;
     height: root.narrow ? 60 * Ui.u : 72 * Ui.u;
     property <int> focus-request: Data.code-focus-request;
-    changed focus-request => { input.focus(); }
+    changed focus-request => {
+        input.focus();
+        // Continue typing at the end of what is there.
+        input.set-selection-offsets(input.text.character-count, input.text.character-count);
+    }
 
     input := TextInput {
         x: 20 * Ui.u;
         width: parent.width - 40 * Ui.u;
         height: parent.height;
-        text <=> Data.code;
+        text <=> root.value;
         color: Theme.text;
-        font-size: root.narrow ? 24 * Ui.u : 32 * Ui.u;
+        font-size: root.font-size;
         vertical-alignment: center;
         single-line: true;
         input-type: text;
-        edited => { Data.code-edited(); }
-        accepted => { Data.code-accepted(); }
+        edited => { root.edited(); }
+        accepted => { root.accepted(); }
         changed has-focus => { Data.code-focus(self.has-focus); }
         key-pressed(event) => {
             if (event.text == Key.UpArrow) { Data.code-exit(0); return accept; }
@@ -372,9 +413,9 @@ component CodeField inherits Focusable {
             reject
         }
     }
-    if Data.code == "" && !input.has-focus: Text {
+    if root.value == "" && !input.has-focus: Text {
         x: 20 * Ui.u;
-        text: "z. B. 7-guitarist-revenge";
+        text: root.placeholder;
         color: Theme.text-dim;
         font-size: root.narrow ? 20 * Ui.u : 26 * Ui.u;
         vertical-alignment: center;
@@ -383,27 +424,30 @@ component CodeField inherits Focusable {
 }
 
 component Keyboard inherits Rectangle {
-    property <int> columns: 10;
+    // Must match ROW_UNITS in src/code_entry.rs.
+    property <float> units: 13;
+    property <int> rows: 4;
     property <length> gap: 8 * Ui.u;
-    property <length> key-width: (self.width - (self.columns - 1) * self.gap) / self.columns;
+    property <length> unit: self.width / self.units;
     property <length> key-height: 52 * Ui.u;
-    height: Math.ceil(Data.keys.length / self.columns) * (self.key-height + self.gap) - self.gap;
+    height: self.rows * (self.key-height + self.gap) - self.gap;
 
     for key[i] in Data.keys: Focusable {
-        x: Math.mod(i, root.columns) * (root.key-width + root.gap);
-        y: Math.floor(i / root.columns) * (root.key-height + root.gap);
-        width: root.key-width;
+        x: key.x * root.unit + root.gap / 2;
+        y: key.row * (root.key-height + root.gap);
+        width: key.width * root.unit - root.gap;
         height: root.key-height;
         region: Nav.keys;
         idx: i;
-        if key != "⌫": Text {
-            text: key;
+        if key.label != "⌫": Text {
+            text: key.label;
             color: Theme.text;
-            font-size: 24 * Ui.u;
+            font-size: (key.label == "-" ? 30 : 24) * Ui.u;
+            font-weight: key.label == "-" ? 700 : 400;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        if key == "⌫": Icon {
+        if key.label == "⌫": Icon {
             width: 30 * Ui.u;
             height: 30 * Ui.u;
             name: "backspace";
@@ -421,7 +465,13 @@ component ReceivePage inherits VerticalLayout {
         color: Theme.text-dim;
         font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
     }
-    CodeField { narrow: root.narrow; }
+    CodeField {
+        narrow: root.narrow;
+        value <=> Data.code;
+        placeholder: "z. B. 7-guitarist-revenge";
+        edited => { Data.code-edited(); }
+        accepted => { Data.code-accepted(); }
+    }
     HorizontalLayout {
         spacing: 8 * Ui.u;
         height: 48 * Ui.u;
@@ -458,34 +508,245 @@ component ReceivePage inherits VerticalLayout {
     }
 }
 
-component SettingsPage inherits FocusList {
-    region: Nav.settings;
-    count: Data.settings.length;
-    row-height: 80 * Ui.u;
-
-    for item[i] in Data.settings: Focusable {
-        y: i * (root.row-height + 8 * Ui.u) + 4 * Ui.u;
-        height: root.row-height;
-        width: root.width;
-        region: Nav.settings;
-        idx: i;
+// One focusable row of the settings: an action (with a chevron) or a
+// switch. The value wraps instead of being cut off.
+component SettingButton inherits Focusable {
+    in property <SettingRow> item;
+    in property <bool> narrow;
+    HorizontalLayout {
+        padding-left: 18 * Ui.u;
+        padding-right: 18 * Ui.u;
+        padding-top: 12 * Ui.u;
+        padding-bottom: 12 * Ui.u;
+        spacing: 16 * Ui.u;
         VerticalLayout {
-            padding-left: 18 * Ui.u;
-            padding-right: 18 * Ui.u;
             alignment: center;
+            spacing: 2 * Ui.u;
             Text {
-                text: item.title;
+                text: root.item.title;
                 color: Theme.text;
-                font-size: 20 * Ui.u;
-                overflow: elide;
+                font-size: root.narrow ? 18 * Ui.u : 20 * Ui.u;
+                wrap: word-wrap;
             }
-            Text {
-                text: item.detail;
+            if root.item.value != "": Text {
+                text: root.item.value;
                 color: Theme.text-dim;
-                font-size: 15 * Ui.u;
-                overflow: elide;
+                font-size: root.narrow ? 14 * Ui.u : 16 * Ui.u;
+                wrap: word-wrap;
             }
         }
+        if root.item.kind == 1: Rectangle {
+            width: 24 * Ui.u;
+            horizontal-stretch: 0;
+            Icon {
+                width: 24 * Ui.u;
+                height: 24 * Ui.u;
+                name: "chevron";
+                color: Theme.text-dim;
+            }
+        }
+        if root.item.kind == 2: Rectangle {
+            width: 56 * Ui.u;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 56 * Ui.u;
+                height: 30 * Ui.u;
+                border-radius: 15 * Ui.u;
+                background: root.item.on ? Theme.accent : Theme.background;
+                border-width: 2 * Ui.u;
+                border-color: root.item.on ? Theme.accent : Theme.text-dim;
+                Rectangle {
+                    x: root.item.on ? parent.width - self.width - 4 * Ui.u : 4 * Ui.u;
+                    width: 22 * Ui.u;
+                    height: 22 * Ui.u;
+                    border-radius: 11 * Ui.u;
+                    background: root.item.on ? Theme.background : Theme.text-dim;
+                }
+            }
+        }
+    }
+}
+
+// Sections with headings, focusable rows and hint text. Rows grow with
+// their text; the focused row is scrolled into view.
+component SettingsPage inherits Flickable {
+    in property <bool> narrow;
+    vertical-stretch: 1;
+    content-width: self.width;
+    content-height: col.preferred-height;
+
+    // Scrolls so that y..y+h (relative to the visible area) is shown, with
+    // room for the section heading above.
+    function reveal(y: length, h: length) {
+        if (y < 48 * Ui.u) {
+            self.content-y = min(0px, self.content-y - y + 48 * Ui.u);
+        } else if (y + h > self.height) {
+            self.content-y = self.content-y - (y + h - self.height) - 8 * Ui.u;
+        }
+    }
+
+    col := VerticalLayout {
+        width: root.width;
+        spacing: 8 * Ui.u;
+        padding-bottom: 12 * Ui.u;
+        for row in Data.settings: VerticalLayout {
+            if row.kind == 0: Text {
+                text: row.title;
+                color: Theme.accent;
+                font-size: 16 * Ui.u;
+                font-weight: 700;
+                // Space above every heading but the first (on = first).
+                height: self.preferred-height + (row.on ? 4 : 18) * Ui.u;
+                vertical-alignment: bottom;
+            }
+            if row.kind == 3: Text {
+                text: row.title;
+                color: Theme.text-dim;
+                font-size: root.narrow ? 14 * Ui.u : 16 * Ui.u;
+                wrap: word-wrap;
+            }
+            if row.kind == 1 || row.kind == 2: SettingButton {
+                item: row;
+                narrow: root.narrow;
+                region: Nav.settings;
+                idx: row.idx;
+                init => {
+                    if (self.focused) {
+                        root.reveal(self.absolute-position.y - root.absolute-position.y, self.height);
+                    }
+                }
+                changed focused => {
+                    if (self.focused) {
+                        root.reveal(self.absolute-position.y - root.absolute-position.y, self.height);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Long text (licences, privacy, help) that scrolls with Up/Down, and an
+// optional QR code (for a web address when there is no browser).
+component TextPage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 12 * Ui.u;
+    property <int> request: Data.sub-scroll-request;
+    property <string> body-text: Data.sub-text;
+    changed body-text => { flick.content-y = 0; }
+    changed request => {
+        flick.content-y = clamp(
+            flick.content-y - Data.sub-scroll-dir * flick.height * 0.8,
+            min(0px, flick.height - flick.content-height),
+            0px);
+    }
+
+    Text {
+        text: Data.sub-title;
+        color: Theme.text;
+        font-size: root.narrow ? 24 * Ui.u : 30 * Ui.u;
+        font-weight: 700;
+        wrap: word-wrap;
+    }
+    if Data.sub-has-qr: HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            width: root.narrow ? 220 * Ui.u : 260 * Ui.u;
+            height: self.width;
+            background: white;
+            border-radius: 6 * Ui.u;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: Data.sub-qr;
+                image-rendering: pixelated;
+            }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: 10 * Ui.u;
+        background: Theme.surface;
+        clip: true;
+        flick := Flickable {
+            x: 16 * Ui.u;
+            y: 12 * Ui.u;
+            width: parent.width - 32 * Ui.u;
+            height: parent.height - 24 * Ui.u;
+            content-width: self.width;
+            content-height: body.preferred-height;
+            body := Text {
+                width: flick.width;
+                text: Data.sub-text;
+                color: Theme.text;
+                font-size: root.narrow ? 15 * Ui.u : 18 * Ui.u;
+                wrap: word-wrap;
+            }
+        }
+    }
+    ButtonRow {
+        region: Nav.sub-actions;
+        labels: Data.sub-actions;
+        font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
+    }
+}
+
+// Entering a server address.
+component EditPage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 12 * Ui.u;
+    alignment: start;
+    Text {
+        text: Data.sub-title;
+        color: Theme.text;
+        font-size: root.narrow ? 24 * Ui.u : 30 * Ui.u;
+        font-weight: 700;
+        wrap: word-wrap;
+    }
+    Text {
+        text: Data.sub-text;
+        color: Theme.text-dim;
+        font-size: root.narrow ? 15 * Ui.u : 18 * Ui.u;
+        wrap: word-wrap;
+    }
+    CodeField {
+        narrow: root.narrow;
+        value <=> Data.edit-text;
+        font-size: root.narrow ? 18 * Ui.u : 24 * Ui.u;
+        accepted => { Data.edit-accepted(); }
+    }
+    if !root.narrow: Keyboard { }
+    ButtonRow {
+        region: Nav.sub-actions;
+        labels: Data.sub-actions;
+        font-size: root.narrow ? 15 * Ui.u : 20 * Ui.u;
+    }
+}
+
+// Choosing the folder for received files with the file browser.
+component FolderPage inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 12 * Ui.u;
+    Text {
+        text: Data.sub-title;
+        color: Theme.text;
+        font-size: root.narrow ? 22 * Ui.u : 28 * Ui.u;
+        font-weight: 700;
+        wrap: word-wrap;
+    }
+    Text {
+        text: Data.location;
+        color: Theme.text-dim;
+        font-size: root.narrow ? 14 * Ui.u : 18 * Ui.u;
+        overflow: elide;
+    }
+    FileList {
+        narrow: root.narrow;
+        vertical-stretch: 1;
+    }
+    ButtonRow {
+        region: Nav.sub-actions;
+        labels: Data.sub-actions;
+        font-size: root.narrow ? 15 * Ui.u : 20 * Ui.u;
     }
 }
 
@@ -642,9 +903,12 @@ component PageContent inherits Rectangle {
     in property <bool> narrow;
     if Data.page == 0: SendPage { narrow: root.narrow; width: parent.width; height: parent.height; }
     if Data.page == 1: ReceivePage { narrow: root.narrow; width: parent.width; height: parent.height; }
-    if Data.page == 2: SettingsPage { width: parent.width; height: parent.height; }
+    if Data.page == 2: SettingsPage { narrow: root.narrow; width: parent.width; height: parent.height; }
     if Data.page == 3: TransferPage { narrow: root.narrow; width: parent.width; height: parent.height; }
     if Data.page == 4: ScanPage { narrow: root.narrow; width: parent.width; height: parent.height; }
+    if Data.page == 5: TextPage { narrow: root.narrow; width: parent.width; height: parent.height; }
+    if Data.page == 6: EditPage { narrow: root.narrow; width: parent.width; height: parent.height; }
+    if Data.page == 7: FolderPage { narrow: root.narrow; width: parent.width; height: parent.height; }
 }
 
 export component AppWindow inherits Window {

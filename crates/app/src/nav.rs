@@ -44,6 +44,9 @@ pub enum Axis {
     Horizontal,
     /// Rows of this many items, filled left to right, e.g. a keyboard.
     Grid(usize),
+    /// The owner moves the focus inside the region itself; arrow keys
+    /// that reach move_focus() leave it.
+    Custom,
 }
 
 pub type RegionId = usize;

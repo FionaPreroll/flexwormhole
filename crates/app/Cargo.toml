@@ -22,6 +22,7 @@ futures = "0.3"
 log = "0.4"
 qrcode = { version = "0.15", default-features = false }
 rqrr = "0.11"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # JNI calls into MainActivity on Android. Built everywhere, so that the
 # desktop build type-checks the bridge (src/platform/android.rs).

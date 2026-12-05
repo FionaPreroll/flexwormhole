@@ -54,6 +54,26 @@ pub fn download_dir() -> PathBuf {
     home().join("Downloads")
 }
 
+pub fn config_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("FLEXWORMHOLE_CONFIG") {
+        return dir.into();
+    }
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".config"))
+        .join("flexwormhole")
+}
+
+/// Opens a web page in the desktop's browser; false if that fails.
+pub fn open_url(url: &str) -> bool {
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener).arg(url).spawn().is_ok()
+}
+
 pub fn cache_dir() -> PathBuf {
     std::env::temp_dir().join("flexwormhole")
 }

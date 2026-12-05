@@ -30,8 +30,12 @@ needs testing on real devices.
   right away. `wormhole-transfer:` links open the app and start receiving.
 - **Background transfers** with a progress notification (foreground
   service), so a transfer goes on when the app is left.
-- Received files land in Download/ and never overwrite: a taken name gets a
-  number.
+- Received files land in Download/ (or a folder chosen in the settings) and
+  never overwrite: a taken name gets a number.
+- **Settings** by remote: receive folder, own rendezvous and relay servers,
+  help for file access, project page (as a QR code where there is no
+  browser), licences and privacy notice. Stored in the app's private folder
+  (`settings.json`).
 
 ## Plan
 
@@ -66,7 +70,9 @@ Arrow keys move the focus, Enter selects, Escape works like the remote's Back
 button. `cargo run -p flexwormhole-app -- FILE...` or `-- --text TEXT` acts
 like sharing from another app, `-- --open wormhole-transfer:CODE` like opening
 a link. `FLEXWORMHOLE_RENDEZVOUS` and `FLEXWORMHOLE_TRANSIT` select other
-servers, `FLEXWORMHOLE_DOWNLOADS` the folder for received files.
+servers (and win over the settings), `FLEXWORMHOLE_DOWNLOADS` the Download
+folder, `FLEXWORMHOLE_CONFIG` the folder for `settings.json` (default
+`~/.config/flexwormhole`).
 
 ## Try the transfer core
 
@@ -132,4 +138,12 @@ Keep a backup of the keystore: without it, later APKs can't update installed one
 Flexwormhole is free software, licensed under the
 [GNU General Public License version 3 only](LICENSE) (GPL-3.0-only).
 See [NOTICE](NOTICE) for the code it reuses and the licenses of its
-dependencies.
+dependencies. `crates/app/licenses.txt` lists every Rust library in the
+Android app with its licence text; the app shows it under Einstellungen.
+Regenerate it with `scripts/update-licenses.sh` (needs
+`cargo install cargo-about --features cli`) when dependencies change.
+
+## Privacy
+
+Flexwormhole collects no data. See [PRIVACY.md](PRIVACY.md) for what the
+rendezvous and relay servers see.
