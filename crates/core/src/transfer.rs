@@ -287,13 +287,6 @@ pub async fn receive(
     Ok(Outcome::Received { path })
 }
 
-/// Lists the code words that can follow what the user typed, e.g. for
-/// "7-gui" the completions "7-guitarist" and "7-guidance".
-pub fn complete_code(partial: &str) -> Vec<String> {
-    let words = partial.split('-').count().saturating_sub(1).max(2);
-    magic_wormhole::Wordlist::default_wordlist(words).get_completions(partial)
-}
-
 fn transit_handler(events: EventSink) -> impl FnOnce(TransitInfo) {
     move |info: TransitInfo| {
         let connection = match info.conn_type {

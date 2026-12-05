@@ -18,6 +18,14 @@ path = "src/main.rs"
 
 [dependencies]
 flexwormhole-core = { path = "../core" }
+futures = "0.3"
+log = "0.4"
+qrcode = { version = "0.15", default-features = false }
+rqrr = "0.11"
+serde_json = "1"
+# JNI calls into MainActivity on Android. Built everywhere, so that the
+# desktop build type-checks the bridge (src/platform/android.rs).
+jni = "0.22"
 
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06"] }
@@ -26,6 +34,9 @@ i-slint-backend-android-activity = "=1.19.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software"] }
+
+[dev-dependencies]
+tempfile = "3"
 
 [build-dependencies]
 slint-build = "=1.19.1"
