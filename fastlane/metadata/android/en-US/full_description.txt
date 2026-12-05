@@ -1,0 +1,23 @@
+Flexwormhole sends files, folders and text securely from device to device with the Magic Wormhole protocol. The receiver types a short code such as 7-guitarist-revenge or scans the QR code, and the transfer is end-to-end encrypted. The other side can be any Magic Wormhole app, for example the wormhole command line tool on a computer.
+
+The app is made for Android TV boxes and TVs that have no file picker and only a remote. It works just as well on phones and tablets, with touch or a game controller, in landscape and portrait.
+
+<b>Features</b>
+<ul>
+<li>Built-in file browser for internal storage, the Download folder, SD cards and USB drives; send several files or whole folders</li>
+<li>Everything works with the D-pad, OK and Back</li>
+<li>Code entry with an on-screen keyboard and word suggestions, pasting, or scanning a QR code</li>
+<li>QR code for every code</li>
+<li>Send the clipboard; copy received text or save it as a file</li>
+<li>In the share menu of other apps</li>
+<li>Transfers continue in the background, with progress in a notification</li>
+<li>Receive folder and own servers can be set</li>
+</ul>
+
+<b>Permissions</b>
+The file browser needs "All files access". Where a box has no settings screen for it, the app info or adb helps; the app explains both. The camera is only used to scan QR codes.
+
+<b>Privacy</b>
+Flexwormhole collects no data. The rendezvous and relay servers of the Magic Wormhole project see IP addresses and encrypted data, but no content. Own servers can be set.
+
+Free software under the GPL-3.0; source code on GitHub.

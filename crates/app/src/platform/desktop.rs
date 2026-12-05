@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use super::{AccessScreen, CameraState, Frame, Shared, Volume};
+use super::{AccessScreen, CameraState, Frame, Shared, UpdateInstall, Volume};
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
 
@@ -52,6 +52,33 @@ pub fn download_dir() -> PathBuf {
         return dir.into();
     }
     home().join("Downloads")
+}
+
+pub fn app_version() -> Option<(String, i64)> {
+    None
+}
+
+/// For trying the update settings on the desktop: FLEXWORMHOLE_UPDATE_JSON
+/// names a local version.json that stands in for the one on GitHub.
+pub fn updater_available() -> bool {
+    std::env::var_os("FLEXWORMHOLE_UPDATE_JSON").is_some()
+}
+
+pub fn update_fetch(_url: &str) -> Option<String> {
+    let path = std::env::var_os("FLEXWORMHOLE_UPDATE_JSON")?;
+    std::fs::read_to_string(path).ok()
+}
+
+pub fn update_download(_url: &str, _sha256: &str) -> Result<PathBuf, String> {
+    Err("Am Desktop gibt es keine Updates.".into())
+}
+
+pub fn update_install(_path: &std::path::Path) -> UpdateInstall {
+    UpdateInstall::Failed
+}
+
+pub fn update_status() -> Option<String> {
+    None
 }
 
 pub fn config_dir() -> PathBuf {

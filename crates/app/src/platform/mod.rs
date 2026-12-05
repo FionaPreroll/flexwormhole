@@ -80,6 +80,16 @@ pub struct Frame {
     pub luma: Vec<u8>,
 }
 
+/// What happened when an update was handed to the installer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateInstall {
+    /// Android asks the user now.
+    Started,
+    /// The screen to allow installing apps from Flexwormhole was opened.
+    NeedsPermission,
+    Failed,
+}
+
 /// Parses the JSON that MainActivity.takeShared() returns.
 pub fn parse_shared(json: &str) -> Option<Shared> {
     let v: serde_json::Value = serde_json::from_str(json).ok()?;

@@ -22,6 +22,8 @@ use crate::nav::{Axis, Dir, FocusNav, RegionId};
 use crate::platform::{self, CameraState, Shared};
 use crate::qr;
 use crate::settings::{self, Settings};
+#[cfg(feature = "self-update")]
+use crate::update;
 use crate::{AppWindow, Data, FileEntry, KeyCap, Nav, SettingRow};
 
 // Must match the region ids in the Nav global of ui/app.slint.
@@ -51,6 +53,15 @@ const LICENSE_TEXT: &str = include_str!("../../../LICENSE");
 const NOTICE_TEXT: &str = include_str!("../../../NOTICE");
 const PRIVACY_TEXT: &str = include_str!("../privacy-de.txt");
 const LIBRARIES_TEXT: &str = include_str!("../licenses.txt");
+#[cfg(feature = "self-update")]
+const UPDATE_CONSENT: &str = "Wenn du das einschaltest, fragt Flexwormhole beim Start, \
+    höchstens einmal am Tag, bei GitHub nach einer neuen Version. Dabei sieht GitHub deine \
+    IP-Adresse; sonst wird nichts übertragen.\n\n\
+    Findet die App eine neue Version, sagt sie Bescheid. Heruntergeladen und installiert wird \
+    erst, wenn du „installieren“ wählst, und Android fragt vor der Installation noch einmal.\n\n\
+    Diese Updates kommen direkt aus dem GitHub-Projekt, am App-Store vorbei. Android \
+    installiert sie nur, wenn sie mit demselben Schlüssel signiert sind wie die installierte \
+    App.\n\nDas lässt sich hier jederzeit wieder ausschalten.";
 
 const ACCESS_HINT: &str = "Klappt „Zugriff erlauben“ nicht (manche TV-Boxen): „App-Info öffnen“, \
     dann unter Berechtigungen „Zugriff auf alle Dateien“ erlauben. Oder per adb: \
@@ -104,6 +115,14 @@ enum SettingAction {
     License,
     Libraries,
     Privacy,
+    #[cfg(feature = "self-update")]
+    UpdateEnabled,
+    #[cfg(feature = "self-update")]
+    UpdateChannel,
+    #[cfg(feature = "self-update")]
+    UpdateCheck,
+    #[cfg(feature = "self-update")]
+    UpdateInstall,
 }
 
 /// Buttons under the sub-pages of the settings.
@@ -117,6 +136,8 @@ enum SubAction {
     DefaultEdit,
     ChooseFolder,
     DefaultFolder,
+    #[cfg(feature = "self-update")]
+    EnableUpdates,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,6 +154,16 @@ enum TransferAction {
     SaveText,
 }
 
+/// What the updater found and is doing.
+#[cfg(feature = "self-update")]
+#[derive(Default)]
+struct UpdateState {
+    found: Option<update::Release>,
+    busy: bool,
+    /// Result of the last check, shown under "Jetzt nach Updates suchen".
+    message: String,
+}
+
 /// What the transfer page shows.
 #[derive(Default)]
 struct TransferView {
@@ -144,6 +175,7 @@ struct TransferView {
     progress: f32,
     text: String,
     failed: bool,
+    succeeded: bool,
     running: bool,
     actions: Vec<TransferAction>,
     /// For the transfer speed.
@@ -178,6 +210,11 @@ pub struct App {
     settings_path: PathBuf,
     /// Server addresses come from environment variables (desktop testing).
     server_from_env: bool,
+    /// Of the installed APK (on the desktop, the crate's version and 0).
+    version_name: String,
+    version_code: i64,
+    #[cfg(feature = "self-update")]
+    updates: UpdateState,
     suggestions: Vec<String>,
     keys: Vec<code_entry::Key>,
     access: bool,
@@ -246,6 +283,55 @@ fn paginate(text: &str, max: usize) -> Vec<String> {
     pages
 }
 
+/// Builds the rows of the settings page and the action behind each
+/// focusable one.
+#[derive(Default)]
+struct Rows {
+    rows: Vec<SettingRow>,
+    actions: Vec<SettingAction>,
+}
+
+impl Rows {
+    fn heading(&mut self, title: &str) {
+        let first = self.rows.is_empty();
+        self.rows.push(SettingRow {
+            kind: 0,
+            title: title.into(),
+            on: first,
+            idx: -1,
+            ..Default::default()
+        });
+    }
+
+    fn hint(&mut self, text: &str) {
+        self.rows.push(SettingRow {
+            kind: 3,
+            title: text.into(),
+            idx: -1,
+            ..Default::default()
+        });
+    }
+
+    fn push(&mut self, action: SettingAction, kind: i32, title: &str, value: &str, on: bool) {
+        self.rows.push(SettingRow {
+            kind,
+            title: title.into(),
+            value: value.into(),
+            on,
+            idx: self.actions.len() as i32,
+        });
+        self.actions.push(action);
+    }
+
+    fn action(&mut self, action: SettingAction, title: &str, value: &str) {
+        self.push(action, 1, title, value, false);
+    }
+
+    fn switch(&mut self, action: SettingAction, title: &str, value: &str, on: bool) {
+        self.push(action, 2, title, value, on);
+    }
+}
+
 fn name_of(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -280,6 +366,8 @@ impl App {
         let settings_path = platform::config_dir().join("settings.json");
         let settings = Settings::load(&settings_path);
         let (server, server_from_env) = server_config(&settings);
+        let (version_name, version_code) =
+            platform::app_version().unwrap_or_else(|| (flexwormhole_core::VERSION.to_string(), 0));
         let app = App {
             ui: ui.as_weak(),
             nav,
@@ -300,6 +388,10 @@ impl App {
             settings,
             settings_path,
             server_from_env,
+            version_name,
+            version_code,
+            #[cfg(feature = "self-update")]
+            updates: UpdateState::default(),
             suggestions: Vec::new(),
             keys: code_entry::keys(),
             access: platform::has_all_files_access(),
@@ -317,7 +409,8 @@ impl App {
         APP.with(|a| *a.borrow_mut() = Some(app.clone()));
 
         let data = ui.global::<Data>();
-        data.set_version(format!("Version {}", flexwormhole_core::VERSION).into());
+        let version = app.borrow().version_name.clone();
+        data.set_version(format!("Version {version}").into());
         data.set_files(files.into());
         app.borrow().show_keys();
         let receive_dir = app.borrow().receive_dir();
@@ -334,6 +427,8 @@ impl App {
             a.refresh_settings();
             a.refresh_access();
             a.set_page(Page::Send);
+            #[cfg(feature = "self-update")]
+            a.auto_check_update();
         }
 
         let with = |f: fn(&mut App)| {
@@ -485,6 +580,14 @@ impl App {
                 Axis::Vertical
             },
         );
+        // Portrait shows these buttons in two columns.
+        let buttons = if self.narrow {
+            Axis::Grid(2)
+        } else {
+            Axis::Horizontal
+        };
+        nav.set_axis(SEND_ACTIONS, buttons);
+        nav.set_axis(RECV_ACTIONS, buttons);
         let to_page = if self.narrow { Dir::Down } else { Dir::Right };
         let column: &[RegionId] = match self.page {
             Page::Send => &[ACCESS, FILES, SEND_ACTIONS],
@@ -698,13 +801,16 @@ impl App {
 
     fn refresh_send_actions(&mut self) {
         let n = self.browser.selected.len();
-        let mut actions = vec![SendAction::SendSelected];
-        let mut labels = vec![if n == 0 {
-            "Senden".to_string()
-        } else {
-            format!("Senden ({n})")
-        }];
+        let mut actions = Vec::new();
+        let mut labels: Vec<String> = Vec::new();
+        // Without a selection there is nothing to send, so no button.
         if n > 0 {
+            actions.push(SendAction::SendSelected);
+            labels.push(if n == 1 {
+                "1 Datei senden".into()
+            } else {
+                format!("{n} Dateien senden")
+            });
             actions.push(SendAction::ClearSelection);
             labels.push("Abwählen".into());
         }
@@ -781,8 +887,6 @@ impl App {
                 self.browser.toggle(&entry.path);
                 self.refresh_files();
                 self.refresh_send_actions();
-                let n = self.browser.selected.len();
-                self.set_status(&format!("{n} Datei(en) ausgewählt"));
             }
         }
     }
@@ -808,7 +912,6 @@ impl App {
                 self.refresh_send_actions();
                 self.nav.focus(SEND_ACTIONS, 0);
                 self.sync_focus();
-                self.set_status("Auswahl aufgehoben");
             }
             SendAction::SendSelected => {
                 if self.browser.selected.is_empty() {
@@ -855,6 +958,11 @@ impl App {
     fn code_edited(&mut self) {
         let code = self.code();
         self.suggestions = code_entry::suggestions(&code);
+        // Portrait has room for three suggestion buttons.
+        let narrow = self.ui.upgrade().is_some_and(|ui| ui.get_narrow());
+        if narrow {
+            self.suggestions.truncate(3);
+        }
         let words: Vec<&str> = self
             .suggestions
             .iter()
@@ -943,60 +1051,23 @@ impl App {
     }
 
     fn refresh_settings(&mut self) {
-        let mut rows: Vec<SettingRow> = Vec::new();
-        let mut actions = Vec::new();
-        let heading = |rows: &mut Vec<SettingRow>, title: &str| {
-            let first = rows.is_empty();
-            rows.push(SettingRow {
-                kind: 0,
-                title: title.into(),
-                on: first,
-                idx: -1,
-                ..Default::default()
-            });
-        };
-        let hint = |rows: &mut Vec<SettingRow>, text: &str| {
-            rows.push(SettingRow {
-                kind: 3,
-                title: text.into(),
-                idx: -1,
-                ..Default::default()
-            });
-        };
-        let mut row = |rows: &mut Vec<SettingRow>,
-                       action: SettingAction,
-                       title: &str,
-                       value: &str,
-                       switch: Option<bool>| {
-            rows.push(SettingRow {
-                kind: if switch.is_some() { 2 } else { 1 },
-                title: title.into(),
-                value: value.into(),
-                on: switch.unwrap_or(false),
-                idx: actions.len() as i32,
-            });
-            actions.push(action);
-        };
+        let mut r = Rows::default();
 
-        heading(&mut rows, "Empfangen");
-        row(
-            &mut rows,
+        r.heading("Empfangen");
+        r.action(
             SettingAction::ReceiveDir,
             "Empfangsordner",
             &self.receive_dir().to_string_lossy(),
-            None,
         );
-        row(
-            &mut rows,
+        r.switch(
             SettingAction::CopyText,
             "Empfangenen Text in die Zwischenablage kopieren",
             "",
-            Some(self.settings.copy_text),
+            self.settings.copy_text,
         );
 
-        heading(&mut rows, "Verbindung");
-        row(
-            &mut rows,
+        r.heading("Verbindung");
+        r.switch(
             SettingAction::CustomServer,
             "Eigene Server verwenden",
             if self.settings.custom_server {
@@ -1004,114 +1075,89 @@ impl App {
             } else {
                 "Aus: die öffentlichen Server des magic-wormhole-Projekts"
             },
-            Some(self.settings.custom_server),
+            self.settings.custom_server,
         );
         if self.settings.custom_server {
-            row(
-                &mut rows,
+            r.action(
                 SettingAction::EditRendezvous,
                 "Vermittlungsserver (Rendezvous)",
                 &self.settings.rendezvous_url,
-                None,
             );
-            row(
-                &mut rows,
+            r.action(
                 SettingAction::EditTransit,
                 "Relay-Server (Transit)",
                 &self.settings.transit_url,
-                None,
             );
-            row(
-                &mut rows,
+            r.action(
                 SettingAction::ResetServer,
                 "Auf die öffentlichen Server zurücksetzen",
                 "",
-                None,
             );
         }
         if self.server_from_env {
-            hint(
-                &mut rows,
-                &format!(
-                    "Umgebungsvariablen legen die Server fest: {} und {}",
-                    self.server.rendezvous_url, self.server.transit_url
-                ),
-            );
+            r.hint(&format!(
+                "Umgebungsvariablen legen die Server fest: {} und {}",
+                self.server.rendezvous_url, self.server.transit_url
+            ));
         }
-        hint(
-            &mut rows,
-            "Beide Geräte müssen denselben Vermittlungsserver nutzen.",
-        );
+        r.hint("Beide Geräte müssen denselben Vermittlungsserver nutzen.");
 
-        heading(&mut rows, "Speicherzugriff");
-        hint(
-            &mut rows,
-            if self.access {
-                "Erteilt: Flexwormhole kann alle Dateien lesen und in jeden Ordner speichern."
-            } else {
-                "Fehlt: ohne Zugriff auf alle Dateien zeigt die Dateiauswahl nur wenig. \
-                 Senden über das Teilen-Menü anderer Apps geht trotzdem."
-            },
-        );
+        r.heading("Speicherzugriff");
+        r.hint(if self.access {
+            "Erteilt: Flexwormhole kann alle Dateien lesen und in jeden Ordner speichern."
+        } else {
+            "Fehlt: ohne Zugriff auf alle Dateien zeigt die Dateiauswahl nur wenig. \
+             Senden über das Teilen-Menü anderer Apps geht trotzdem."
+        });
         if !self.access {
-            row(
-                &mut rows,
+            r.action(
                 SettingAction::Access,
                 "Zugriff erlauben",
                 "Öffnet die Systemseite, sonst die App-Info",
-                None,
             );
         }
         if cfg!(target_os = "android") {
-            row(
-                &mut rows,
+            r.action(
                 SettingAction::AppSettings,
                 "App-Info öffnen",
                 "Berechtigungen: Zugriff auf alle Dateien, Kamera, Benachrichtigungen",
-                None,
             );
         }
-        row(
-            &mut rows,
+        r.action(
             SettingAction::AdbHelp,
             "Hilfe: Zugriff ohne Einstellungsseite",
             "Über die App-Info oder per adb",
-            None,
         );
 
-        heading(&mut rows, "Über Flexwormhole");
-        hint(
-            &mut rows,
-            &format!(
-                "Version {}. Freie Software unter der GPL-3.0.",
-                flexwormhole_core::VERSION
-            ),
-        );
-        row(
-            &mut rows,
+        #[cfg(feature = "self-update")]
+        self.update_rows(&mut r);
+
+        r.heading("Über Flexwormhole");
+        let build = if self.version_code > 0 {
+            format!(" (Build {})", self.version_code)
+        } else {
+            String::new()
+        };
+        r.hint(&format!(
+            "Version {}{build}. Freie Software unter der GPL-3.0.",
+            self.version_name
+        ));
+        r.action(
             SettingAction::ProjectPage,
             "Projektseite",
             "github.com/FionaPreroll/flexwormhole",
-            None,
         );
-        row(&mut rows, SettingAction::Privacy, "Datenschutz", "", None);
-        row(
-            &mut rows,
-            SettingAction::License,
-            "Lizenz",
-            "GPL-3.0-only",
-            None,
-        );
-        row(
-            &mut rows,
+        r.action(SettingAction::Privacy, "Datenschutz", "");
+        r.action(SettingAction::License, "Lizenz", "GPL-3.0-only");
+        r.action(
             SettingAction::Libraries,
             "Verwendete Bibliotheken",
             "Lizenzen der eingebauten Rust-Bibliotheken",
-            None,
         );
 
-        self.nav.set_len(SETTINGS, actions.len());
-        self.setting_actions = actions;
+        self.nav.set_len(SETTINGS, r.actions.len());
+        self.setting_actions = r.actions;
+        let rows = r.rows;
         self.with_ui(|ui| {
             ui.global::<Data>()
                 .set_settings(ModelRc::new(VecModel::from(rows)))
@@ -1177,13 +1223,39 @@ impl App {
                      Sie kommt ohne jede Gewährleistung.\n\n\
                      Quellcode: {REPO_URL}\n\
                      Version {}\n\n{NOTICE_TEXT}\n\n{LICENSE_TEXT}",
-                    flexwormhole_core::VERSION
+                    self.version_name
                 ),
                 None,
             ),
             SettingAction::Libraries => {
                 self.open_text("Verwendete Bibliotheken", LIBRARIES_TEXT.into(), None)
             }
+            #[cfg(feature = "self-update")]
+            SettingAction::UpdateEnabled => {
+                if self.settings.update_enabled {
+                    self.settings.update_enabled = false;
+                    self.save_settings();
+                    self.refresh_settings();
+                } else {
+                    self.open_update_consent();
+                }
+            }
+            #[cfg(feature = "self-update")]
+            SettingAction::UpdateChannel => {
+                let next = match update::Channel::from_setting(&self.settings.update_channel) {
+                    update::Channel::Stable => update::Channel::Snapshot,
+                    update::Channel::Snapshot => update::Channel::Stable,
+                };
+                self.settings.update_channel = next.setting().into();
+                self.updates.found = None;
+                self.updates.message.clear();
+                self.save_settings();
+                self.refresh_settings();
+            }
+            #[cfg(feature = "self-update")]
+            SettingAction::UpdateCheck => self.check_update(true),
+            #[cfg(feature = "self-update")]
+            SettingAction::UpdateInstall => self.download_update(),
         }
     }
 
@@ -1409,6 +1481,13 @@ impl App {
                 self.set_receive_dir(dir);
             }
             SubAction::DefaultFolder => self.set_receive_dir(None),
+            #[cfg(feature = "self-update")]
+            SubAction::EnableUpdates => {
+                self.settings.update_enabled = true;
+                self.save_settings();
+                self.close_sub();
+                self.check_update(true);
+            }
         }
     }
 
@@ -1422,6 +1501,171 @@ impl App {
         self.edit_target = None;
         self.with_ui(|ui| ui.invoke_focus_navigation());
         self.set_page(Page::Settings);
+    }
+
+    // ---- Updates (GitHub build only) ----
+
+    #[cfg(feature = "self-update")]
+    fn update_rows(&self, r: &mut Rows) {
+        if !platform::updater_available() {
+            return;
+        }
+        let channel = update::Channel::from_setting(&self.settings.update_channel);
+        r.heading("Updates");
+        r.switch(
+            SettingAction::UpdateEnabled,
+            "Automatisch nach Updates suchen",
+            if self.settings.update_enabled {
+                "Fragt GitHub beim Start, höchstens einmal am Tag"
+            } else {
+                "Aus"
+            },
+            self.settings.update_enabled,
+        );
+        r.action(SettingAction::UpdateChannel, "Kanal", channel.label());
+        let status = if self.updates.busy {
+            "Läuft …".to_string()
+        } else {
+            self.updates.message.clone()
+        };
+        r.action(
+            SettingAction::UpdateCheck,
+            "Jetzt nach Updates suchen",
+            &status,
+        );
+        if let Some(found) = &self.updates.found {
+            r.action(
+                SettingAction::UpdateInstall,
+                &format!("Version {} installieren", found.version_name),
+                "Lädt die APK von GitHub; Android fragt vor der Installation",
+            );
+        }
+        r.hint(
+            "Updates kommen direkt von GitHub, am App-Store vorbei. \
+             Sie gelten nur für diese GitHub-Version der App.",
+        );
+    }
+
+    #[cfg(feature = "self-update")]
+    fn open_update_consent(&mut self) {
+        self.text_title = "Automatische Updates".into();
+        self.text_pages = vec![UPDATE_CONSENT.into()];
+        self.text_page = 0;
+        self.set_sub(
+            "Automatische Updates",
+            UPDATE_CONSENT,
+            vec![
+                (SubAction::EnableUpdates, "Einschalten"),
+                (SubAction::Close, "Abbrechen"),
+            ],
+        );
+        self.nav.focus(SUB_ACTIONS, 0);
+        self.set_page(Page::Text);
+    }
+
+    /// Checks at start, if the user turned it on and the last check is
+    /// more than a day ago.
+    #[cfg(feature = "self-update")]
+    fn auto_check_update(&mut self) {
+        let due = update::now_secs().saturating_sub(self.settings.update_checked)
+            >= update::CHECK_INTERVAL_SECS;
+        if self.settings.update_enabled && due && platform::updater_available() {
+            self.check_update(false);
+        }
+    }
+
+    /// Fetches the channel's version.json in the background. `manual`
+    /// reports every outcome; automatic checks only report a new version.
+    #[cfg(feature = "self-update")]
+    fn check_update(&mut self, manual: bool) {
+        if self.updates.busy {
+            return;
+        }
+        self.updates.busy = true;
+        self.refresh_settings();
+        let url = update::Channel::from_setting(&self.settings.update_channel).url();
+        let installed = self.version_code;
+        std::thread::spawn(move || {
+            let result = platform::update_fetch(&url)
+                .ok_or_else(|| "GitHub ist nicht erreichbar.".to_string())
+                .and_then(|json| update::parse(&json))
+                .map(|r| update::newer(r, installed));
+            post(move |app| app.on_update_checked(result, manual));
+        });
+    }
+
+    #[cfg(feature = "self-update")]
+    fn on_update_checked(&mut self, result: Result<Option<update::Release>, String>, manual: bool) {
+        self.updates.busy = false;
+        let when = "zuletzt eben geprüft";
+        match result {
+            Ok(Some(release)) => {
+                self.settings.update_checked = update::now_secs();
+                self.save_settings();
+                self.toast(&format!(
+                    "Version {} ist verfügbar: Einstellungen, Updates",
+                    release.version_name
+                ));
+                self.updates.message = format!("Version {}, {when}", release.version_name);
+                self.updates.found = Some(release);
+            }
+            Ok(None) => {
+                self.settings.update_checked = update::now_secs();
+                self.save_settings();
+                self.updates.found = None;
+                self.updates.message = format!("Aktuell, {when}");
+                if manual {
+                    self.toast("Flexwormhole ist aktuell.");
+                }
+            }
+            Err(e) => {
+                self.updates.message = e.clone();
+                if manual {
+                    self.toast(&e);
+                }
+            }
+        }
+        self.refresh_settings();
+    }
+
+    #[cfg(feature = "self-update")]
+    fn download_update(&mut self) {
+        let Some(release) = self.updates.found.clone() else {
+            return;
+        };
+        if self.updates.busy {
+            return;
+        }
+        self.updates.busy = true;
+        self.toast("Lade das Update …");
+        self.refresh_settings();
+        std::thread::spawn(move || {
+            let result = platform::update_download(&release.apk, &release.sha256);
+            post(move |app| app.on_update_downloaded(result));
+        });
+    }
+
+    #[cfg(feature = "self-update")]
+    fn on_update_downloaded(&mut self, result: Result<PathBuf, String>) {
+        self.updates.busy = false;
+        match result {
+            Ok(path) => match platform::update_install(&path) {
+                platform::UpdateInstall::Started => {
+                    self.toast("Android fragt jetzt, ob das Update installiert werden soll.")
+                }
+                platform::UpdateInstall::NeedsPermission => self.toast(
+                    "Bitte „Unbekannte Apps installieren“ für Flexwormhole erlauben, \
+                     dann noch einmal „installieren“ wählen.",
+                ),
+                platform::UpdateInstall::Failed => {
+                    let msg = platform::update_status()
+                        .unwrap_or_else(|| "Installation fehlgeschlagen".into());
+                    self.toast(&msg);
+                }
+            },
+            Err(e) => self.toast(&e),
+        }
+        self.refresh_settings();
     }
 
     // ---- Transfers ----
@@ -1543,6 +1787,7 @@ impl App {
             d.set_t_progress(t.progress);
             d.set_t_text(t.text.as_str().into());
             d.set_t_failed(t.failed);
+            d.set_t_done(t.succeeded);
             d.set_t_actions(strings(actions));
         });
         if self.page != Page::Transfer {
@@ -1631,6 +1876,10 @@ impl App {
         let t = &mut self.transfer;
         t.running = false;
         t.actions = vec![TransferAction::Done];
+        t.succeeded = matches!(
+            result,
+            Ok(Outcome::Sent { .. } | Outcome::Received { .. } | Outcome::ReceivedText(_))
+        );
         match result {
             Ok(Outcome::Sent { .. }) => {
                 t.status = "Gesendet.".into();
@@ -1830,6 +2079,14 @@ impl App {
             && let Some(shared) = platform::take_shared()
         {
             self.on_shared(shared);
+        }
+        #[cfg(feature = "self-update")]
+        if self.ticks.is_multiple_of(10)
+            && let Some(msg) = platform::update_status()
+        {
+            self.updates.busy = false;
+            self.toast(&msg);
+            self.refresh_settings();
         }
         if self.ticks.is_multiple_of(10) {
             let access = platform::has_all_files_access();

@@ -28,6 +28,9 @@ jobs:
     environment: android-release
     steps:
       - uses: actions/checkout@v5
+        with:
+          # scripts/version.sh counts commits since the last tag.
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -50,17 +53,28 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
 
-      - name: Build signed APK
+      - name: Version
+        id: version
+        run: |
+          { read -r name; read -r code; } < <(scripts/version.sh)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed APK (GitHub flavor, with the opt-in updater)
         env:
           FLEXWORMHOLE_KEYSTORE: ${{ runner.temp }}/release.p12
           FLEXWORMHOLE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           FLEXWORMHOLE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          FLEXWORMHOLE_VERSION_CODE: ${{ github.run_number }}
-          FLEXWORMHOLE_VERSION_NAME: 0.1.0-snapshot.${{ github.run_number }}
+          FLEXWORMHOLE_VERSION_CODE: ${{ steps.version.outputs.code }}
+          FLEXWORMHOLE_VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          scripts/build-apk.sh --release arm64-v8a armeabi-v7a
-          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/flexwormhole-snapshot.apk"
+          scripts/build-apk.sh --release --flavor github arm64-v8a armeabi-v7a
+          cp android/app/build/outputs/apk/github/release/app-github-release.apk "$RUNNER_TEMP/flexwormhole-snapshot.apk"
+          scripts/version-json.sh "$RUNNER_TEMP/flexwormhole-snapshot.apk" \
+            "https://github.com/${{ github.repository }}/releases/download/snapshot/flexwormhole-snapshot.apk" \
+            "Snapshot ${GITHUB_SHA::7}" > "$RUNNER_TEMP/version.json"
+          cat "$RUNNER_TEMP/version.json"
 
       - name: Show signing certificate
         run: |
@@ -72,11 +86,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete snapshot --yes --cleanup-tag || true
-          gh release create snapshot "$RUNNER_TEMP/flexwormhole-snapshot.apk" \
+          gh release create snapshot "$RUNNER_TEMP/flexwormhole-snapshot.apk" "$RUNNER_TEMP/version.json" \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Snapshot ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d))" \
-            --notes "Automatic build of main at ${GITHUB_SHA}, version 0.1.0-snapshot.${GITHUB_RUN_NUMBER}. Signed with the project's release key, so it installs over earlier snapshots.
+            --notes "Automatic build of main at ${GITHUB_SHA}, version ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }}). Signed with the project's release key, so it installs over earlier snapshots.
 
           **On a Fire TV or Android TV:** install with ADB over USB/WiFi (with Developer Mode enabled) or use [Downloader](https://play.google.com/store/apps/details?id=com.esaba.downloader) by AFTVnews, enter the code \`8962780\` (or the short URL \`aftv.news/8962780\`), and it downloads and installs \`flexwormhole-snapshot.apk\` from here."
 
