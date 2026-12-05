@@ -107,6 +107,12 @@ key and publishes it as the pre-release
 Because the signature stays the same, a new snapshot installs as an update.
 It does not install over a debug APK: uninstall that first.
 
+**On a Fire TV or Android TV:** install with ADB over USB/WiFi (with Developer
+Mode enabled) or use
+[Downloader](https://play.google.com/store/apps/details?id=com.esaba.downloader)
+by AFTVnews, enter the code `8962780` (or the short URL `aftv.news/8962780`),
+and it downloads and installs `flexwormhole-snapshot.apk` from here.
+
 The key lives in the GitHub environment `android-release`
 (see `.github/workflows/snapshot.yml`). To create it:
 

@@ -76,7 +76,9 @@ jobs:
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Snapshot ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d))" \
-            --notes "Automatic build of main at ${GITHUB_SHA}, version 0.1.0-snapshot.${GITHUB_RUN_NUMBER}. Signed with the project's release key, so it installs over earlier snapshots."
+            --notes "Automatic build of main at ${GITHUB_SHA}, version 0.1.0-snapshot.${GITHUB_RUN_NUMBER}. Signed with the project's release key, so it installs over earlier snapshots.
+
+          **On a Fire TV or Android TV:** install with ADB over USB/WiFi (with Developer Mode enabled) or use [Downloader](https://play.google.com/store/apps/details?id=com.esaba.downloader) by AFTVnews, enter the code \`8962780\` (or the short URL \`aftv.news/8962780\`), and it downloads and installs \`flexwormhole-snapshot.apk\` from here."
 
       - name: Remove signing key
         if: always()
