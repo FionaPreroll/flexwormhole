@@ -98,6 +98,14 @@ export global Data {
     callback code-exit(int);
 }
 
+// Scale for every size in the UI: 1 at 1280x720 logical pixels in
+// landscape (360-400 wide in portrait), smaller on small or high-density
+// screens, larger on big ones. AppWindow keeps it up to date.
+export global Ui {
+    in-out property <float> scale: 1;
+    out property <length> u: self.scale * 1px;
+}
+
 global Theme {
     out property <color> background: #101418;
     out property <color> surface: #1c232b;
@@ -107,10 +115,11 @@ global Theme {
     out property <color> accent: #5ab0ff;
     out property <color> warning: #ffb45a;
     out property <color> error: #ff7a7a;
-    out property <length> focus-ring: 4px;
-    // TV overscan-safe margin (5% of 1280x720).
-    out property <length> safe-x: 48px;
-    out property <length> safe-y: 27px;
+    out property <length> focus-ring: 4 * Ui.u;
+    // Page margins. Most current TV boxes show the whole picture, so these
+    // stay small instead of a 5% overscan margin.
+    out property <length> safe-x: 28 * Ui.u;
+    out property <length> safe-y: 18 * Ui.u;
 }
 
 // Black-and-white line icons, drawn as vector paths so that they need no
@@ -122,7 +131,7 @@ component Icon inherits Path {
     viewbox-height: 24;
     fill: transparent;
     stroke: root.color;
-    stroke-width: 2px;
+    stroke-width: 2 * Ui.u;
     stroke-line-cap: round;
     commands: root.name == "folder" ? "M3 6.5 C3 5.7 3.7 5 4.5 5 L9.5 5 L11.5 7 L19.5 7 C20.3 7 21 7.7 21 8.5 L21 17.5 C21 18.3 20.3 19 19.5 19 L4.5 19 C3.7 19 3 18.3 3 17.5 Z"
         : root.name == "file" ? "M6 3 L14 3 L19 8 L19 21 L6 21 Z M14 3 L14 8 L19 8 M9 13 L16 13 M9 17 L16 17"
@@ -140,10 +149,10 @@ component Focusable inherits Rectangle {
     in property <int> idx;
     out property <bool> focused: Nav.region == region && Nav.index == idx;
 
-    border-radius: 10px;
+    border-radius: 10 * Ui.u;
     background: focused && Nav.pressed ? Theme.accent.darker(30%)
         : focused ? Theme.surface-focused : Theme.surface;
-    border-width: focused ? Theme.focus-ring : 0px;
+    border-width: focused ? Theme.focus-ring : 0 * Ui.u;
     border-color: Theme.accent;
     animate background, border-width { duration: 120ms; }
 
@@ -155,15 +164,15 @@ component Focusable inherits Rectangle {
 
 component TvButton inherits Focusable {
     in property <string> text;
-    in property <length> font-size: 22px;
-    min-height: 56px;
-    max-height: 64px;
-    min-width: 0px;
+    in property <length> font-size: 22 * Ui.u;
+    min-height: 56 * Ui.u;
+    max-height: 64 * Ui.u;
+    min-width: 0 * Ui.u;
     horizontal-stretch: 1;
     vertical-stretch: 0;
     Text {
-        x: 8px;
-        width: parent.width - 16px;
+        x: 8 * Ui.u;
+        width: parent.width - 16 * Ui.u;
         text: root.text;
         color: Theme.text;
         font-size: root.font-size;
@@ -176,8 +185,8 @@ component TvButton inherits Focusable {
 component ButtonRow inherits HorizontalLayout {
     in property <int> region;
     in property <[string]> labels;
-    in property <length> font-size: 22px;
-    spacing: 10px;
+    in property <length> font-size: 22 * Ui.u;
+    spacing: 10 * Ui.u;
     vertical-stretch: 0;
     for label[i] in root.labels: TvButton {
         region: root.region;
@@ -188,7 +197,7 @@ component ButtonRow inherits HorizontalLayout {
 }
 
 component SideColumn inherits VerticalLayout {
-    spacing: 12px;
+    spacing: 12 * Ui.u;
     alignment: start;
     TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; horizontal-stretch: 0; }
     TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; horizontal-stretch: 0; }
@@ -196,21 +205,21 @@ component SideColumn inherits VerticalLayout {
 }
 
 component SideRow inherits HorizontalLayout {
-    spacing: 8px;
-    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; font-size: 18px; }
-    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; font-size: 18px; }
-    TvButton { region: Nav.sidebar; idx: 2; text: "Optionen"; font-size: 18px; }
+    spacing: 8 * Ui.u;
+    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; font-size: 18 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; font-size: 18 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 2; text: "Optionen"; font-size: 18 * Ui.u; }
 }
 
 // A list of focusable rows that scrolls the focused row into view.
 component FocusList inherits Flickable {
     in property <int> region;
     in property <int> count;
-    in property <length> row-height: 64px;
-    property <length> row-pitch: self.row-height + 8px;
+    in property <length> row-height: 64 * Ui.u;
+    property <length> row-pitch: self.row-height + 8 * Ui.u;
     property <int> focus-row: Nav.region == root.region ? Nav.index : -1;
     vertical-stretch: 1;
-    min-height: 120px;
+    min-height: 120 * Ui.u;
 
     content-height: root.count * root.row-pitch;
     changed focus-row => {
@@ -230,23 +239,23 @@ component FileList inherits FocusList {
     in property <bool> narrow;
     region: Nav.files;
     count: Data.files.length;
-    row-height: root.narrow ? 56px : 64px;
+    row-height: root.narrow ? 56 * Ui.u : 64 * Ui.u;
 
     for file[i] in Data.files: Focusable {
-        y: i * (root.row-height + 8px) + 4px;
+        y: i * (root.row-height + 8 * Ui.u) + 4 * Ui.u;
         height: root.row-height;
         width: root.width;
         region: Nav.files;
         idx: i;
         HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 12px;
+            padding-left: 16 * Ui.u;
+            padding-right: 16 * Ui.u;
+            spacing: 12 * Ui.u;
             Rectangle {
-                width: 32px;
+                width: 32 * Ui.u;
                 Icon {
-                    width: 28px;
-                    height: 28px;
+                    width: 28 * Ui.u;
+                    height: 28 * Ui.u;
                     name: file.selected ? "check"
                         : file.kind == 0 ? "storage"
                         : file.kind == 1 ? "parent"
@@ -254,7 +263,7 @@ component FileList inherits FocusList {
                         : file.kind == 4 ? "download"
                         : file.kind == 5 ? "usb" : "file";
                     color: file.selected ? Theme.accent : Theme.text;
-                    stroke-width: file.selected ? 3px : 2px;
+                    stroke-width: file.selected ? 3 * Ui.u : 2 * Ui.u;
                 }
             }
             VerticalLayout {
@@ -262,20 +271,20 @@ component FileList inherits FocusList {
                 Text {
                     text: file.name;
                     color: file.selected ? Theme.accent : Theme.text;
-                    font-size: root.narrow ? 18px : 22px;
+                    font-size: root.narrow ? 18 * Ui.u : 22 * Ui.u;
                     overflow: elide;
                 }
                 if file.kind == 0 || file.kind >= 4: Text {
                     text: file.detail;
                     color: Theme.text-dim;
-                    font-size: 14px;
+                    font-size: 14 * Ui.u;
                     overflow: elide;
                 }
             }
             if file.kind == 3: Text {
                 text: file.detail;
                 color: Theme.text-dim;
-                font-size: root.narrow ? 14px : 18px;
+                font-size: root.narrow ? 14 * Ui.u : 18 * Ui.u;
                 horizontal-alignment: right;
                 vertical-alignment: center;
             }
@@ -285,32 +294,32 @@ component FileList inherits FocusList {
 
 component SendPage inherits VerticalLayout {
     in property <bool> narrow;
-    spacing: 12px;
+    spacing: 12 * Ui.u;
 
     if Data.access-missing: Rectangle {
-        border-radius: 10px;
+        border-radius: 10 * Ui.u;
         background: Theme.surface;
-        border-width: 2px;
+        border-width: 2 * Ui.u;
         border-color: Theme.warning;
         VerticalLayout {
-            padding: 14px;
-            spacing: 10px;
+            padding: 14 * Ui.u;
+            spacing: 10 * Ui.u;
             Text {
                 text: "Für die Dateiauswahl braucht Flexwormhole Zugriff auf alle Dateien.";
                 color: Theme.text;
-                font-size: root.narrow ? 16px : 20px;
+                font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
                 wrap: word-wrap;
             }
             Text {
                 text: Data.access-hint;
                 color: Theme.text-dim;
-                font-size: 14px;
+                font-size: 14 * Ui.u;
                 wrap: word-wrap;
             }
             ButtonRow {
                 region: Nav.access;
                 labels: Data.access-actions;
-                font-size: root.narrow ? 16px : 20px;
+                font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
             }
         }
     }
@@ -318,7 +327,7 @@ component SendPage inherits VerticalLayout {
     Text {
         text: Data.location;
         color: Theme.text-dim;
-        font-size: root.narrow ? 14px : 18px;
+        font-size: root.narrow ? 14 * Ui.u : 18 * Ui.u;
         overflow: elide;
     }
     FileList {
@@ -328,7 +337,7 @@ component SendPage inherits VerticalLayout {
     ButtonRow {
         region: Nav.send-actions;
         labels: Data.send-actions;
-        font-size: root.narrow ? 15px : 20px;
+        font-size: root.narrow ? 15 * Ui.u : 20 * Ui.u;
     }
 }
 
@@ -336,17 +345,17 @@ component CodeField inherits Focusable {
     in property <bool> narrow;
     region: Nav.code;
     idx: 0;
-    height: root.narrow ? 60px : 72px;
+    height: root.narrow ? 60 * Ui.u : 72 * Ui.u;
     property <int> focus-request: Data.code-focus-request;
     changed focus-request => { input.focus(); }
 
     input := TextInput {
-        x: 20px;
-        width: parent.width - 40px;
+        x: 20 * Ui.u;
+        width: parent.width - 40 * Ui.u;
         height: parent.height;
         text <=> Data.code;
         color: Theme.text;
-        font-size: root.narrow ? 24px : 32px;
+        font-size: root.narrow ? 24 * Ui.u : 32 * Ui.u;
         vertical-alignment: center;
         single-line: true;
         input-type: text;
@@ -364,10 +373,10 @@ component CodeField inherits Focusable {
         }
     }
     if Data.code == "" && !input.has-focus: Text {
-        x: 20px;
+        x: 20 * Ui.u;
         text: "z. B. 7-guitarist-revenge";
         color: Theme.text-dim;
-        font-size: root.narrow ? 20px : 26px;
+        font-size: root.narrow ? 20 * Ui.u : 26 * Ui.u;
         vertical-alignment: center;
         height: parent.height;
     }
@@ -375,9 +384,9 @@ component CodeField inherits Focusable {
 
 component Keyboard inherits Rectangle {
     property <int> columns: 10;
-    property <length> gap: 8px;
+    property <length> gap: 8 * Ui.u;
     property <length> key-width: (self.width - (self.columns - 1) * self.gap) / self.columns;
-    property <length> key-height: 52px;
+    property <length> key-height: 52 * Ui.u;
     height: Math.ceil(Data.keys.length / self.columns) * (self.key-height + self.gap) - self.gap;
 
     for key[i] in Data.keys: Focusable {
@@ -390,13 +399,13 @@ component Keyboard inherits Rectangle {
         if key != "⌫": Text {
             text: key;
             color: Theme.text;
-            font-size: 24px;
+            font-size: 24 * Ui.u;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
         if key == "⌫": Icon {
-            width: 30px;
-            height: 30px;
+            width: 30 * Ui.u;
+            height: 30 * Ui.u;
             name: "backspace";
         }
     }
@@ -404,23 +413,23 @@ component Keyboard inherits Rectangle {
 
 component ReceivePage inherits VerticalLayout {
     in property <bool> narrow;
-    spacing: 12px;
+    spacing: 12 * Ui.u;
     alignment: start;
 
     Text {
         text: "Code vom anderen Gerät:";
         color: Theme.text-dim;
-        font-size: root.narrow ? 16px : 20px;
+        font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
     }
     CodeField { narrow: root.narrow; }
     HorizontalLayout {
-        spacing: 8px;
-        height: 48px;
+        spacing: 8 * Ui.u;
+        height: 48 * Ui.u;
         if Data.suggestions.length == 0: Text {
             text: Data.code == "" ? "Erst die Zahl, dann die Wörter; Vorschläge erscheinen beim Tippen."
                 : "Weiter tippen für Vorschläge.";
             color: Theme.text-dim;
-            font-size: 16px;
+            font-size: 16 * Ui.u;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -428,9 +437,9 @@ component ReceivePage inherits VerticalLayout {
             region: Nav.suggest;
             idx: i;
             text: word;
-            font-size: 18px;
-            min-height: 48px;
-            min-width: 110px;
+            font-size: 18 * Ui.u;
+            min-height: 48 * Ui.u;
+            min-width: 110 * Ui.u;
             horizontal-stretch: 0;
         }
         if Data.suggestions.length > 0: Rectangle { horizontal-stretch: 1; }
@@ -439,12 +448,12 @@ component ReceivePage inherits VerticalLayout {
     ButtonRow {
         region: Nav.recv-actions;
         labels: Data.recv-actions;
-        font-size: root.narrow ? 15px : 20px;
+        font-size: root.narrow ? 15 * Ui.u : 20 * Ui.u;
     }
     Text {
         text: "Dateien werden gespeichert in " + Data.receive-dir;
         color: Theme.text-dim;
-        font-size: 14px;
+        font-size: 14 * Ui.u;
         wrap: word-wrap;
     }
 }
@@ -452,28 +461,28 @@ component ReceivePage inherits VerticalLayout {
 component SettingsPage inherits FocusList {
     region: Nav.settings;
     count: Data.settings.length;
-    row-height: 80px;
+    row-height: 80 * Ui.u;
 
     for item[i] in Data.settings: Focusable {
-        y: i * (root.row-height + 8px) + 4px;
+        y: i * (root.row-height + 8 * Ui.u) + 4 * Ui.u;
         height: root.row-height;
         width: root.width;
         region: Nav.settings;
         idx: i;
         VerticalLayout {
-            padding-left: 18px;
-            padding-right: 18px;
+            padding-left: 18 * Ui.u;
+            padding-right: 18 * Ui.u;
             alignment: center;
             Text {
                 text: item.title;
                 color: Theme.text;
-                font-size: 20px;
+                font-size: 20 * Ui.u;
                 overflow: elide;
             }
             Text {
                 text: item.detail;
                 color: Theme.text-dim;
-                font-size: 15px;
+                font-size: 15 * Ui.u;
                 overflow: elide;
             }
         }
@@ -482,37 +491,37 @@ component SettingsPage inherits FocusList {
 
 component ProgressBar inherits Rectangle {
     in property <float> value;
-    height: 14px;
-    border-radius: 7px;
+    height: 14 * Ui.u;
+    border-radius: 7 * Ui.u;
     background: Theme.surface;
     Rectangle {
-        x: 0px;
+        x: 0 * Ui.u;
         width: parent.width * clamp(root.value, 0, 1);
-        border-radius: 7px;
+        border-radius: 7 * Ui.u;
         background: Theme.accent;
     }
 }
 
 component TransferPage inherits VerticalLayout {
     in property <bool> narrow;
-    property <length> qr-size: root.narrow ? min(root.width, 260px) : 300px;
-    spacing: 14px;
+    property <length> qr-size: root.narrow ? min(root.width, 260 * Ui.u) : 300 * Ui.u;
+    spacing: 14 * Ui.u;
 
     Text {
         text: Data.t-title;
         color: Theme.text;
-        font-size: root.narrow ? 24px : 30px;
+        font-size: root.narrow ? 24 * Ui.u : 30 * Ui.u;
         font-weight: 700;
         wrap: word-wrap;
     }
     if Data.t-code != "" && !root.narrow: HorizontalLayout {
-        spacing: 28px;
+        spacing: 28 * Ui.u;
         alignment: start;
         Rectangle {
             width: root.qr-size;
             height: root.qr-size;
             background: white;
-            border-radius: 6px;
+            border-radius: 6 * Ui.u;
             Image {
                 width: parent.width;
                 height: parent.height;
@@ -522,25 +531,25 @@ component TransferPage inherits VerticalLayout {
         }
         VerticalLayout {
             alignment: center;
-            spacing: 10px;
-            Text { text: "Code:"; color: Theme.text-dim; font-size: 20px; }
+            spacing: 10 * Ui.u;
+            Text { text: "Code:"; color: Theme.text-dim; font-size: 20 * Ui.u; }
             Text {
                 text: Data.t-code;
                 color: Theme.accent;
-                font-size: 44px;
+                font-size: 44 * Ui.u;
                 font-weight: 700;
                 wrap: word-wrap;
             }
             Text {
                 text: "Auf dem anderen Gerät eingeben oder den QR-Code scannen.";
                 color: Theme.text-dim;
-                font-size: 18px;
+                font-size: 18 * Ui.u;
                 wrap: word-wrap;
             }
         }
     }
     if Data.t-code != "" && root.narrow: VerticalLayout {
-        spacing: 8px;
+        spacing: 8 * Ui.u;
         alignment: start;
         HorizontalLayout {
             alignment: center;
@@ -548,7 +557,7 @@ component TransferPage inherits VerticalLayout {
                 width: root.qr-size;
                 height: root.qr-size;
                 background: white;
-                border-radius: 6px;
+                border-radius: 6 * Ui.u;
                 Image {
                     width: parent.width;
                     height: parent.height;
@@ -560,7 +569,7 @@ component TransferPage inherits VerticalLayout {
         Text {
             text: Data.t-code;
             color: Theme.accent;
-            font-size: 30px;
+            font-size: 30 * Ui.u;
             font-weight: 700;
             horizontal-alignment: center;
             wrap: word-wrap;
@@ -569,28 +578,28 @@ component TransferPage inherits VerticalLayout {
     Text {
         text: Data.t-detail;
         color: Theme.text;
-        font-size: root.narrow ? 16px : 20px;
+        font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
         wrap: word-wrap;
     }
     if Data.t-progress >= 0: ProgressBar { value: Data.t-progress; }
     Text {
         text: Data.t-status;
         color: Data.t-failed ? Theme.error : Theme.text-dim;
-        font-size: root.narrow ? 16px : 20px;
+        font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
         wrap: word-wrap;
     }
     if Data.t-text != "": Rectangle {
         vertical-stretch: 1;
-        border-radius: 10px;
+        border-radius: 10 * Ui.u;
         background: Theme.surface;
         clip: true;
         Text {
-            x: 14px;
-            y: 12px;
-            width: parent.width - 28px;
+            x: 14 * Ui.u;
+            y: 12 * Ui.u;
+            width: parent.width - 28 * Ui.u;
             text: Data.t-text;
             color: Theme.text;
-            font-size: 16px;
+            font-size: 16 * Ui.u;
             wrap: word-wrap;
         }
     }
@@ -598,17 +607,17 @@ component TransferPage inherits VerticalLayout {
     ButtonRow {
         region: Nav.transfer-actions;
         labels: Data.t-actions;
-        font-size: root.narrow ? 16px : 20px;
+        font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
     }
 }
 
 component ScanPage inherits VerticalLayout {
     in property <bool> narrow;
-    spacing: 12px;
+    spacing: 12 * Ui.u;
     Rectangle {
         vertical-stretch: 1;
         background: black;
-        border-radius: 10px;
+        border-radius: 10 * Ui.u;
         clip: true;
         Image {
             width: parent.width;
@@ -620,7 +629,7 @@ component ScanPage inherits VerticalLayout {
     Text {
         text: Data.scan-status;
         color: Theme.text-dim;
-        font-size: root.narrow ? 16px : 20px;
+        font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
         wrap: word-wrap;
     }
     ButtonRow {
@@ -641,6 +650,13 @@ component PageContent inherits Rectangle {
 export component AppWindow inherits Window {
     // Portrait phones and small windows stack the layout vertically.
     out property <bool> narrow: self.width < 720px;
+    // Fit the 1280x720 design (or 400x760 in portrait) into the window.
+    property <float> fit: root.narrow
+        ? min(root.width / 400px, root.height / 760px)
+        : min(root.width / 1280px, root.height / 720px);
+    property <float> scale: clamp(root.fit, 0.5, 1.8);
+    init => { Ui.scale = root.scale; }
+    changed scale => { Ui.scale = root.scale; }
     property <bool> show-sidebar: Data.page <= 2;
 
     // D-pad: 0 up, 1 down, 2 left, 3 right.
@@ -676,8 +692,8 @@ export component AppWindow inherits Window {
 
     clip := TextInput {
         visible: false;
-        width: 0px;
-        height: 0px;
+        width: 0 * Ui.u;
+        height: 0 * Ui.u;
         single-line: false;
     }
 
@@ -701,28 +717,28 @@ export component AppWindow inherits Window {
         // Fixed geometry, so that `narrow` (from the window width) does not
         // feed back into the layout's size.
         VerticalLayout {
-            x: 0px;
-            y: 0px;
+            x: 0 * Ui.u;
+            y: 0 * Ui.u;
             width: parent.width;
             height: parent.height;
-            padding-left: root.narrow ? 14px : Theme.safe-x;
-            padding-right: root.narrow ? 14px : Theme.safe-x;
-            padding-top: root.narrow ? 14px : Theme.safe-y;
-            padding-bottom: root.narrow ? 14px : Theme.safe-y;
-            spacing: root.narrow ? 10px : 16px;
+            padding-left: root.narrow ? 14 * Ui.u : Theme.safe-x;
+            padding-right: root.narrow ? 14 * Ui.u : Theme.safe-x;
+            padding-top: root.narrow ? 14 * Ui.u : Theme.safe-y;
+            padding-bottom: root.narrow ? 14 * Ui.u : Theme.safe-y;
+            spacing: root.narrow ? 10 * Ui.u : 16 * Ui.u;
 
             HorizontalLayout {
                 vertical-stretch: 0;
                 Text {
                     text: "Flexwormhole";
                     color: Theme.text;
-                    font-size: root.narrow ? 26px : 32px;
+                    font-size: root.narrow ? 26 * Ui.u : 32 * Ui.u;
                     font-weight: 700;
                 }
                 Text {
                     text: Data.version;
                     color: Theme.text-dim;
-                    font-size: 16px;
+                    font-size: 16 * Ui.u;
                     horizontal-alignment: right;
                     vertical-alignment: center;
                 }
@@ -730,14 +746,14 @@ export component AppWindow inherits Window {
 
             if !root.narrow: HorizontalLayout {
                 vertical-stretch: 1;
-                spacing: 24px;
-                if root.show-sidebar: SideColumn { width: 260px; }
+                spacing: 24 * Ui.u;
+                if root.show-sidebar: SideColumn { width: 260 * Ui.u; }
                 PageContent { narrow: false; }
             }
 
             if root.narrow: VerticalLayout {
                 vertical-stretch: 1;
-                spacing: 10px;
+                spacing: 10 * Ui.u;
                 if root.show-sidebar: SideRow { vertical-stretch: 0; }
                 PageContent { narrow: true; vertical-stretch: 1; }
             }
@@ -746,23 +762,23 @@ export component AppWindow inherits Window {
                 vertical-stretch: 0;
                 text: Data.status;
                 color: Theme.text-dim;
-                font-size: 16px;
+                font-size: 16 * Ui.u;
                 overflow: elide;
             }
         }
 
         if Data.toast != "": Rectangle {
             x: (parent.width - self.width) / 2;
-            y: parent.height - self.height - (root.narrow ? 96px : 110px);
-            width: min(parent.width - 32px, toast-text.preferred-width + 48px);
-            height: toast-text.preferred-height + 28px;
-            border-radius: 12px;
+            y: parent.height - self.height - (root.narrow ? 96 * Ui.u : 110 * Ui.u);
+            width: min(parent.width - 32 * Ui.u, toast-text.preferred-width + 48 * Ui.u);
+            height: toast-text.preferred-height + 28 * Ui.u;
+            border-radius: 12 * Ui.u;
             background: Theme.accent;
             toast-text := Text {
-                width: parent.width - 48px;
+                width: parent.width - 48 * Ui.u;
                 text: Data.toast;
                 color: Theme.background;
-                font-size: 20px;
+                font-size: 20 * Ui.u;
                 font-weight: 600;
                 wrap: word-wrap;
                 horizontal-alignment: center;
