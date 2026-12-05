@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Builds a release APK from every push to main, signs it with the project's
+# fixed key and publishes it as the pre-release "snapshot", replacing the
+# previous one. The APK keeps the same signature, so it installs as an update.
+#
+# Needs the GitHub environment "android-release" with these secrets:
+#   ANDROID_KEYSTORE_BASE64    PKCS12 keystore, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD  keystore password (also the key's password)
+#   ANDROID_KEY_ALIAS          alias of the signing key
+name: Snapshot release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: true
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install cargo-ndk --locked
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Secrets missing in environment android-release (see the comment at the top of this workflow)"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+
+      - name: Build signed APK
+        env:
+          FLEXWORMHOLE_KEYSTORE: ${{ runner.temp }}/release.p12
+          FLEXWORMHOLE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLEXWORMHOLE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FLEXWORMHOLE_VERSION_CODE: ${{ github.run_number }}
+          FLEXWORMHOLE_VERSION_NAME: 0.1.0-snapshot.${{ github.run_number }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          scripts/build-apk.sh --release arm64-v8a armeabi-v7a
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/flexwormhole-snapshot.apk"
+
+      - name: Show signing certificate
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/flexwormhole-snapshot.apk"
+
+      - name: Publish pre-release "snapshot"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete snapshot --yes --cleanup-tag || true
+          gh release create snapshot "$RUNNER_TEMP/flexwormhole-snapshot.apk" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Snapshot ${GITHUB_SHA::7} ($(date -u +%Y-%m-%d))" \
+            --notes "Automatic build of main at ${GITHUB_SHA}, version 0.1.0-snapshot.${GITHUB_RUN_NUMBER}. Signed with the project's release key, so it installs over earlier snapshots."
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"

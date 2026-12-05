@@ -45,6 +45,29 @@ adb install android/app/build/outputs/apk/debug/app-debug.apk
 
 CI builds the same APK on every push; download it from the run's artifacts.
 
+## Snapshot releases
+
+Every push to `main` also builds a release APK signed with the project's fixed
+key and publishes it as the pre-release
+[snapshot](https://github.com/FionaPreroll/flexwormhole/releases/tag/snapshot)
+([direct APK link](https://github.com/FionaPreroll/flexwormhole/releases/download/snapshot/flexwormhole-snapshot.apk)).
+Because the signature stays the same, a new snapshot installs as an update.
+It does not install over a debug APK: uninstall that first.
+
+The key lives in the GitHub environment `android-release`
+(see `.github/workflows/snapshot.yml`). To create it:
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore flexwormhole-release.p12 \
+    -alias flexwormhole -keyalg RSA -keysize 4096 -validity 10000 \
+    -dname "CN=Flexwormhole"
+base64 -w0 flexwormhole-release.p12 | gh secret set ANDROID_KEYSTORE_BASE64 --env android-release
+gh secret set ANDROID_KEYSTORE_PASSWORD --env android-release   # prompts
+gh secret set ANDROID_KEY_ALIAS --env android-release --body flexwormhole
+```
+
+Keep a backup of the keystore: without it, later APKs can't update installed ones.
+
 ## License
 
 Flexwormhole is free software, licensed under the
