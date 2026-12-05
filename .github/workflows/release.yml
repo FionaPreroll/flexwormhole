@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# Builds a release from a version tag (vMAJOR.MINOR.PATCH): the signed APK
+# Builds a release from a version tag (vMAJOR.MINOR.PATCH), pushed with git
+# or created with a release on github.com: the signed APK
 # of the GitHub flavor and version.json for the opt-in updater, published as
 # a normal (not pre-) release, so releases/latest points to it. The notes
 # come from fastlane/metadata/android/de-DE/changelogs/<versionCode>.txt
@@ -74,11 +75,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            "$RUNNER_TEMP/flexwormhole-${{ steps.version.outputs.name }}.apk" \
-            "$RUNNER_TEMP/version.json" \
-            --title "Flexwormhole ${{ steps.version.outputs.name }}" \
-            --notes-file "$RUNNER_TEMP/notes.txt"
+          files=("$RUNNER_TEMP/flexwormhole-${{ steps.version.outputs.name }}.apk" "$RUNNER_TEMP/version.json")
+          # The release may already exist, if it was made on github.com
+          # (which also creates the tag): then add the files to it.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --title "Flexwormhole ${{ steps.version.outputs.name }}" \
+              --notes-file "$RUNNER_TEMP/notes.txt"
+          fi
 
       - name: Remove signing key
         if: always()
