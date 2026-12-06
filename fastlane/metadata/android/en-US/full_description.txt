@@ -2,6 +2,8 @@ Flexwormhole sends files, folders and text securely from device to device with t
 
 The app is made for Android TV boxes and TVs that have no file picker and only a remote. It works just as well on phones and tablets, with touch or a game controller, in landscape and portrait.
 
+The app is currently available in German only; an English user interface is planned.
+
 <b>Features</b>
 <ul>
 <li>Built-in file browser for internal storage, the Download folder, SD cards and USB drives; send several files or whole folders</li>

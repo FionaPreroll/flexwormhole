@@ -4,6 +4,8 @@ Send and receive files with the [magic-wormhole](https://magic-wormhole.readthed
 protocol on Android, built for TV boxes that have no system file picker and
 are driven by a remote control (D-pad).
 
+The user interface is currently German only; English is planned.
+
 Written in Rust with [Slint](https://slint.dev). Status: all planned
 features are in, but only the desktop build has been tested end to end so far;
 the Android side (storage access, share menu, camera, notification) still
