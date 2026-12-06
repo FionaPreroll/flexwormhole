@@ -1,0 +1,1 @@
+New button "Clipboard as file": sends the clipboard as a .txt file, which arrives with real line breaks (the wormhole command line tool shows text messages with \n escapes). More than four buttons under the file list now wrap into a second row instead of being cut off.

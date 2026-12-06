@@ -1,0 +1,1 @@
+Neuer Knopf „Zwischenablage als Datei“: sendet die Zwischenablage als .txt-Datei, die mit echten Zeilenumbrüchen ankommt (das Kommandozeilenprogramm wormhole zeigt Textnachrichten mit \n-Escapes). Mehr als vier Knöpfe unter der Dateiliste brechen jetzt in eine zweite Reihe um, statt abgeschnitten zu werden.

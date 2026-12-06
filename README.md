@@ -26,8 +26,10 @@ needs testing on real devices.
   or by scanning a QR code with the camera.
 - **QR code** shown next to each code (`wormhole-transfer:` link, as other
   magic-wormhole apps use).
-- **Clipboard**: send the clipboard's text; received text goes into the
-  clipboard and can be saved as a file. Compatible with
+- **Clipboard**: send the clipboard's text, as a text message or as a
+  `.txt` file (the `wormhole` command line tool prints received text with
+  escapes such as `\n`; a file arrives byte for byte); received text goes
+  into the clipboard and can be saved as a file. Compatible with
   `wormhole send --text` and `wormhole receive`.
 - **Share menu**: files, media and text shared from other apps are sent
   right away. `wormhole-transfer:` links open the app and start receiving.

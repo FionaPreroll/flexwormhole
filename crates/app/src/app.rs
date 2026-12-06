@@ -76,6 +76,7 @@ enum SendAction {
     ClearSelection,
     SendFolder,
     SendClipboard,
+    SendClipboardFile,
     SendSelected,
 }
 
@@ -328,6 +329,56 @@ impl Rows {
     }
 }
 
+/// How the buttons under the file list are laid out (ButtonGrid in
+/// ui/app.slint): two columns in portrait; in landscape one row, or rows of
+/// three when there are more than four.
+fn send_actions_axis(narrow: bool, len: usize) -> Axis {
+    if narrow {
+        Axis::Grid(2)
+    } else if len > 4 {
+        Axis::Grid(3)
+    } else {
+        Axis::Horizontal
+    }
+}
+
+/// Writes text to a new file in the cache, named after the current time
+/// (UTC), so that the receiver does not meet a name it already has.
+fn write_clipboard_file(text: &str) -> std::io::Result<PathBuf> {
+    let dir = platform::cache_dir().join("clipboard");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir)?;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let path = dir.join(format!("clipboard-{}.txt", timestamp(secs)));
+    std::fs::write(&path, text)?;
+    Ok(path)
+}
+
+/// "20261206-093012" for a time in seconds since 1970 (UTC).
+fn timestamp(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rest = secs % 86_400;
+    // Civil date from days since 1970 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
+        rest / 3600,
+        rest % 3600 / 60,
+        rest % 60
+    )
+}
+
 fn name_of(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -577,13 +628,15 @@ impl App {
                 Axis::Vertical
             },
         );
-        // Portrait shows these buttons in two columns.
+        // Portrait shows these buttons in two columns; see also
+        // send_actions_axis().
         let buttons = if self.narrow {
             Axis::Grid(2)
         } else {
             Axis::Horizontal
         };
-        nav.set_axis(SEND_ACTIONS, buttons);
+        let send_axis = send_actions_axis(self.narrow, self.send_actions.len());
+        nav.set_axis(SEND_ACTIONS, send_axis);
         nav.set_axis(RECV_ACTIONS, buttons);
         let to_page = if self.narrow { Dir::Down } else { Dir::Right };
         let column: &[RegionId] = match self.page {
@@ -817,8 +870,14 @@ impl App {
         }
         actions.push(SendAction::SendClipboard);
         labels.push(tr!("Clipboard").into());
+        // As a file, text arrives byte for byte: the wormhole command line
+        // tool prints received text with escapes (\n) instead.
+        actions.push(SendAction::SendClipboardFile);
+        labels.push(tr!("Clipboard as file").into());
         self.send_actions = actions;
         self.nav.set_len(SEND_ACTIONS, labels.len());
+        self.nav
+            .set_axis(SEND_ACTIONS, send_actions_axis(self.narrow, labels.len()));
         self.with_ui(|ui| ui.global::<Data>().set_send_actions(strings(labels)));
         self.sync_focus();
     }
@@ -926,7 +985,7 @@ impl App {
                     self.start_send_files(vec![dir], false);
                 }
             }
-            SendAction::SendClipboard => {
+            SendAction::SendClipboard | SendAction::SendClipboardFile => {
                 let text = self
                     .ui
                     .upgrade()
@@ -934,8 +993,13 @@ impl App {
                     .unwrap_or_default();
                 if text.is_empty() {
                     self.toast(tr!("The clipboard is empty or holds no text."));
-                } else {
+                } else if action == SendAction::SendClipboard {
                     self.start_send_text(text);
+                } else {
+                    match write_clipboard_file(&text) {
+                        Ok(path) => self.start_send_files(vec![path], false),
+                        Err(e) => self.toast(&tr!("Saving failed: {}", e)),
+                    }
                 }
             }
         }
@@ -2220,6 +2284,13 @@ impl Feedback {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timestamps() {
+        assert_eq!(timestamp(0), "19700101-000000");
+        assert_eq!(timestamp(951_782_400), "20000229-000000");
+        assert_eq!(timestamp(1_796_549_412), "20261206-093012");
+    }
 
     #[test]
     fn pages_break_at_lines() {

@@ -229,23 +229,29 @@ component ButtonRow inherits HorizontalLayout {
     }
 }
 
-// Buttons in two columns, for portrait screens where a row of four would
-// cut their labels. The region's axis is Grid(2) then (src/app.rs).
+// Buttons in a grid: two columns on portrait screens, where a row of four
+// would cut their labels, and on wide screens when there are more than fit
+// in one row. A last button alone in its row takes the whole width. The
+// region's axis is Axis::Grid with the same column count (src/app.rs).
 component ButtonGrid inherits Rectangle {
     in property <int> region;
     in property <[string]> labels;
+    in property <int> columns: 2;
     in property <length> font-size: 16 * Ui.u;
+    in property <length> button-height: 48 * Ui.u;
     property <length> gap: 8 * Ui.u;
-    property <length> button-height: 48 * Ui.u;
-    property <int> rows: (root.labels.length + 1) / 2;
+    property <int> cols: max(1, root.columns);
+    property <int> rows: (root.labels.length + root.cols - 1) / root.cols;
+    property <length> cell: (root.width - (root.cols - 1) * root.gap) / root.cols;
     height: root.rows * (root.button-height + root.gap) - root.gap;
     vertical-stretch: 0;
     for label[i] in root.labels: TvButton {
-        x: mod(i, 2) * (root.width + root.gap) / 2;
-        y: floor(i / 2) * (root.button-height + root.gap);
-        width: (root.width - root.gap) / 2;
+        x: mod(i, root.cols) * (root.cell + root.gap);
+        y: floor(i / root.cols) * (root.button-height + root.gap);
+        width: i == root.labels.length - 1 ? root.width - self.x : root.cell;
         height: root.button-height;
         min-height: root.button-height;
+        max-height: root.button-height;
         region: root.region;
         idx: i;
         text: label;
@@ -391,10 +397,13 @@ component SendPage inherits VerticalLayout {
         narrow: root.narrow;
         vertical-stretch: 1;
     }
-    if !root.narrow: ButtonRow {
+    if !root.narrow: ButtonGrid {
         region: Nav.send-actions;
         labels: Data.send-actions;
+        // One row while the buttons fit; more than four wrap after three.
+        columns: Data.send-actions.length > 4 ? 3 : Data.send-actions.length;
         font-size: 20 * Ui.u;
+        button-height: 56 * Ui.u;
     }
     if root.narrow: ButtonGrid {
         region: Nav.send-actions;
