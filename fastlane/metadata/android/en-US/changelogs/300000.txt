@@ -1,0 +1,1 @@
+English and German user interface: follows the system language, or choose it under Settings > Language.
