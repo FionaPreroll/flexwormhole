@@ -32,6 +32,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -258,6 +259,11 @@ public class MainActivity extends NativeActivity {
     }
 
     /** The app's private folder for settings. */
+    /** The language of the system, as a tag such as "de-DE". */
+    public String systemLanguage() {
+        return Locale.getDefault().toLanguageTag();
+    }
+
     public String filesDir() {
         return getFilesDir().getAbsolutePath();
     }

@@ -1,4 +1,3 @@
-Flexwormhole enthält diese Rust-Bibliotheken (Name, Version, Lizenz). Die vollständigen Lizenztexte folgen ab der nächsten Seite.
 This app includes these Rust libraries (name, version, licence). The full licence texts follow from the next page on.
 
 adler2 2.0.1: 0BSD OR MIT OR Apache-2.0

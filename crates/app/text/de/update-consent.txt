@@ -1,0 +1,7 @@
+Wenn du das einschaltest, fragt Flexwormhole beim Start, höchstens einmal am Tag, bei GitHub nach einer neuen Version. Dabei sieht GitHub deine IP-Adresse; sonst wird nichts übertragen.
+
+Findet die App eine neue Version, sagt sie Bescheid. Heruntergeladen und installiert wird erst, wenn du „installieren“ wählst, und Android fragt vor der Installation noch einmal.
+
+Diese Updates kommen direkt aus dem GitHub-Projekt, am App-Store vorbei. Android installiert sie nur, wenn sie mit demselben Schlüssel signiert sind wie die installierte App.
+
+Das lässt sich hier jederzeit wieder ausschalten.

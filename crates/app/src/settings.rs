@@ -6,9 +6,13 @@ use std::path::{Path, PathBuf};
 use flexwormhole_core::ServerConfig;
 use serde::{Deserialize, Serialize};
 
+use crate::tr_noop;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// "system", or a language code such as "en" or "de".
+    pub language: String,
     /// Where received files go; None means the Download folder.
     pub receive_dir: Option<PathBuf>,
     /// Copy received text to the clipboard right away.
@@ -28,6 +32,7 @@ impl Default for Settings {
     fn default() -> Self {
         let server = ServerConfig::default();
         Self {
+            language: "system".into(),
             receive_dir: None,
             copy_text: true,
             custom_server: false,
@@ -73,21 +78,21 @@ impl Settings {
     }
 }
 
-/// Checks a rendezvous (mailbox) server address; returns a German message
-/// for the user if it is not usable.
+/// Checks a rendezvous (mailbox) server address; returns a message for the
+/// user if it is not usable (English, to translate with `i18n::tr`).
 pub fn check_rendezvous(url: &str) -> Result<(), &'static str> {
     let rest = url
         .strip_prefix("wss://")
         .or_else(|| url.strip_prefix("ws://"))
-        .ok_or("Die Adresse muss mit ws:// oder wss:// beginnen.")?;
+        .ok_or(tr_noop!("The address must start with ws:// or wss://."))?;
     check_host(rest.split('/').next().unwrap_or(""), false)
 }
 
 /// Checks a transit relay address (tcp://host:port).
 pub fn check_transit(url: &str) -> Result<(), &'static str> {
-    let rest = url
-        .strip_prefix("tcp://")
-        .ok_or("Die Adresse muss mit tcp:// beginnen, z. B. tcp://relay.example.org:4001.")?;
+    let rest = url.strip_prefix("tcp://").ok_or(tr_noop!(
+        "The address must start with tcp://, e.g. tcp://relay.example.org:4001."
+    ))?;
     check_host(rest.trim_end_matches('/'), true)
 }
 
@@ -101,12 +106,14 @@ fn check_host(host_port: &str, need_port: bool) -> Result<(), &'static str> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '[' | ']' | ':'));
     if !host_ok {
-        return Err("Der Servername fehlt oder enthält ungültige Zeichen.");
+        return Err(tr_noop!(
+            "The server name is missing or has invalid characters."
+        ));
     }
     match port {
         Some(p) if p.parse::<u16>().is_ok_and(|p| p > 0) => Ok(()),
-        Some(_) => Err("Der Port muss eine Zahl von 1 bis 65535 sein."),
-        None if need_port => Err("Der Port fehlt, z. B. :4001 am Ende."),
+        Some(_) => Err(tr_noop!("The port must be a number from 1 to 65535.")),
+        None if need_port => Err(tr_noop!("The port is missing, e.g. :4001 at the end.")),
         None => Ok(()),
     }
 }

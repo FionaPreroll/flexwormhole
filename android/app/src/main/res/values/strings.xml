@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Flexwormhole</string>
-    <string name="channel_transfers">Übertragungen</string>
-    <string name="share_label">Per Wormhole senden</string>
+    <string name="channel_transfers">Transfers</string>
+    <string name="share_label">Send with Wormhole</string>
 </resources>

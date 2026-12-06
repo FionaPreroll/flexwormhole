@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use crate::tr;
 use jni::objects::{JByteArray, JObject, JString, JValue};
 use jni::{Env, JavaVM, jni_sig, jni_str};
 
@@ -138,7 +139,7 @@ pub fn volumes() -> Vec<Volume> {
         .unwrap_or_else(|| {
             vec![Volume {
                 path: "/storage/emulated/0".into(),
-                label: "Interner Speicher".into(),
+                label: tr!("Internal storage").into(),
                 removable: false,
             }]
         })
@@ -176,6 +177,11 @@ fn call_string_args(
 }
 
 /// Name and code of the installed APK.
+/// The system language as a tag such as "de-DE".
+pub fn system_language() -> String {
+    call_string("systemLanguage", jni_str!("systemLanguage")).unwrap_or_default()
+}
+
 pub fn app_version() -> Option<(String, i64)> {
     let s = call_string("appVersion", jni_str!("appVersion"))?;
     let (name, code) = s.split_once('\n')?;
@@ -197,7 +203,7 @@ pub fn update_download(url: &str, sha256: &str) -> Result<PathBuf, String> {
     match call_string_args("updateDownload", jni_str!("updateDownload"), &[url, sha256]) {
         Some(s) if s.starts_with('!') => Err(s[1..].to_string()),
         Some(s) => Ok(s.into()),
-        None => Err("Download fehlgeschlagen".into()),
+        None => Err("Download failed".into()),
     }
 }
 

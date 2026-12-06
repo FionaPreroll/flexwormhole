@@ -3,10 +3,9 @@
 # Builds a release from a version tag (vMAJOR.MINOR.PATCH), pushed with git
 # or created with a release on github.com: the signed APK
 # of the GitHub flavor and version.json for the opt-in updater, published as
-# a normal (not pre-) release, so releases/latest points to it. The release
-# notes come from fastlane/metadata/android/en-US/changelogs/<versionCode>.txt,
-# the update notes in version.json (shown in the German UI) from de-DE
-# if it exists.
+# a normal (not pre-) release, so releases/latest points to it. The notes of
+# the release and of version.json come from
+# fastlane/metadata/android/en-US/changelogs/<versionCode>.txt if it exists.
 #
 # Uses the same environment and secrets as snapshot.yml.
 name: Release
@@ -65,10 +64,9 @@ jobs:
           scripts/build-apk.sh --release --flavor github arm64-v8a armeabi-v7a
           apk="$RUNNER_TEMP/flexwormhole-$name.apk"
           cp android/app/build/outputs/apk/github/release/app-github-release.apk "$apk"
-          changelog="fastlane/metadata/android/%s/changelogs/${{ steps.version.outputs.code }}.txt"
-          de="$(printf "$changelog" de-DE)"; en="$(printf "$changelog" en-US)"
-          notes="$( [ -f "$de" ] && cat "$de" || echo "Version $name" )"
-          { [ -f "$en" ] && cat "$en" || echo "Version $name"; } > "$RUNNER_TEMP/notes.txt"
+          changelog="fastlane/metadata/android/en-US/changelogs/${{ steps.version.outputs.code }}.txt"
+          notes="$( [ -f "$changelog" ] && cat "$changelog" || echo "Version $name" )"
+          echo "$notes" > "$RUNNER_TEMP/notes.txt"
           scripts/version-json.sh "$apk" \
             "https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME/flexwormhole-$name.apk" \
             "$notes" > "$RUNNER_TEMP/version.json"

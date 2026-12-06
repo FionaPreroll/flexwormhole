@@ -256,16 +256,16 @@ component ButtonGrid inherits Rectangle {
 component SideColumn inherits VerticalLayout {
     spacing: 12 * Ui.u;
     alignment: start;
-    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; horizontal-stretch: 0; }
-    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; horizontal-stretch: 0; }
-    TvButton { region: Nav.sidebar; idx: 2; text: "Einstellungen"; horizontal-stretch: 0; }
+    TvButton { region: Nav.sidebar; idx: 0; text: @tr("Send"); horizontal-stretch: 0; }
+    TvButton { region: Nav.sidebar; idx: 1; text: @tr("Receive"); horizontal-stretch: 0; }
+    TvButton { region: Nav.sidebar; idx: 2; text: @tr("Settings"); horizontal-stretch: 0; }
 }
 
 component SideRow inherits HorizontalLayout {
     spacing: 8 * Ui.u;
-    TvButton { region: Nav.sidebar; idx: 0; text: "Senden"; font-size: 16 * Ui.u; }
-    TvButton { region: Nav.sidebar; idx: 1; text: "Empfangen"; font-size: 16 * Ui.u; }
-    TvButton { region: Nav.sidebar; idx: 2; text: "Einstellungen"; font-size: 16 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 0; text: @tr("Send"); font-size: 16 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 1; text: @tr("Receive"); font-size: 16 * Ui.u; }
+    TvButton { region: Nav.sidebar; idx: 2; text: @tr("Settings"); font-size: 16 * Ui.u; }
 }
 
 // A list of focusable rows that scrolls the focused row into view.
@@ -362,7 +362,7 @@ component SendPage inherits VerticalLayout {
             padding: 14 * Ui.u;
             spacing: 10 * Ui.u;
             Text {
-                text: "Für die Dateiauswahl braucht Flexwormhole Zugriff auf alle Dateien.";
+                text: @tr("To pick files, Flexwormhole needs access to all files.");
                 color: Theme.text;
                 font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
                 wrap: word-wrap;
@@ -492,14 +492,14 @@ component ReceivePage inherits VerticalLayout {
     alignment: start;
 
     Text {
-        text: "Code vom anderen Gerät:";
+        text: @tr("Code from the other device:");
         color: Theme.text-dim;
         font-size: root.narrow ? 16 * Ui.u : 20 * Ui.u;
     }
     CodeField {
         narrow: root.narrow;
         value <=> Data.code;
-        placeholder: "z. B. 7-guitarist-revenge";
+        placeholder: @tr("e.g. 7-guitarist-revenge");
         edited => { Data.code-edited(); }
         accepted => { Data.code-accepted(); }
     }
@@ -507,8 +507,8 @@ component ReceivePage inherits VerticalLayout {
         spacing: 8 * Ui.u;
         height: 48 * Ui.u;
         if Data.suggestions.length == 0: Text {
-            text: Data.code == "" ? "Erst die Zahl, dann die Wörter; Vorschläge erscheinen beim Tippen."
-                : "Weiter tippen für Vorschläge.";
+            text: Data.code == "" ? @tr("First the number, then the words; suggestions appear as you type.")
+                : @tr("Keep typing for suggestions.");
             color: Theme.text-dim;
             font-size: 16 * Ui.u;
             vertical-alignment: center;
@@ -536,7 +536,7 @@ component ReceivePage inherits VerticalLayout {
         labels: Data.recv-actions;
     }
     Text {
-        text: "Dateien werden gespeichert in " + Data.receive-dir;
+        text: @tr("Files are saved in {}", Data.receive-dir);
         color: Theme.text-dim;
         font-size: 14 * Ui.u;
         wrap: word-wrap;
@@ -835,7 +835,7 @@ component TransferPage inherits VerticalLayout {
         VerticalLayout {
             alignment: center;
             spacing: 10 * Ui.u;
-            Text { text: "Code:"; color: Theme.text-dim; font-size: 20 * Ui.u; }
+            Text { text: @tr("Code:"); color: Theme.text-dim; font-size: 20 * Ui.u; }
             Text {
                 text: Data.t-code;
                 color: Theme.accent;
@@ -844,7 +844,7 @@ component TransferPage inherits VerticalLayout {
                 wrap: word-wrap;
             }
             Text {
-                text: "Auf dem anderen Gerät eingeben oder den QR-Code scannen.";
+                text: @tr("Enter it on the other device or scan the QR code.");
                 color: Theme.text-dim;
                 font-size: 18 * Ui.u;
                 wrap: word-wrap;

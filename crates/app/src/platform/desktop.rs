@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use super::{AccessScreen, CameraState, Frame, Shared, UpdateInstall, Volume};
+use crate::tr;
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
 
@@ -36,12 +37,12 @@ pub fn volumes() -> Vec<Volume> {
     vec![
         Volume {
             path: home(),
-            label: "Persönlicher Ordner".into(),
+            label: tr!("Home folder").into(),
             removable: false,
         },
         Volume {
             path: "/".into(),
-            label: "Dateisystem".into(),
+            label: tr!("File system").into(),
             removable: false,
         },
     ]
@@ -52,6 +53,19 @@ pub fn download_dir() -> PathBuf {
         return dir.into();
     }
     home().join("Downloads")
+}
+
+/// The language of the environment, as gettext reads it.
+pub fn system_language() -> String {
+    for var in ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(value) = std::env::var(var) {
+            let first = value.split(':').next().unwrap_or("");
+            if !first.is_empty() && first != "C" && first != "POSIX" {
+                return first.to_string();
+            }
+        }
+    }
+    String::new()
 }
 
 pub fn app_version() -> Option<(String, i64)> {
@@ -70,7 +84,7 @@ pub fn update_fetch(_url: &str) -> Option<String> {
 }
 
 pub fn update_download(_url: &str, _sha256: &str) -> Result<PathBuf, String> {
-    Err("Am Desktop gibt es keine Updates.".into())
+    Err(tr!("There are no updates on the desktop.").into())
 }
 
 pub fn update_install(_path: &std::path::Path) -> UpdateInstall {

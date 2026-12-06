@@ -25,7 +25,7 @@ final class Updater {
     }
 
     static String download(String url, String sha256, File dest) {
-        return "Nicht verfügbar";
+        return "Not available";
     }
 
     static int install(Activity activity, String path) {

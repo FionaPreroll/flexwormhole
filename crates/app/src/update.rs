@@ -6,6 +6,8 @@
 
 use serde::Deserialize;
 
+use crate::tr;
+
 const RELEASES: &str = "https://github.com/FionaPreroll/flexwormhole/releases";
 
 /// At most one automatic check per day.
@@ -37,8 +39,8 @@ impl Channel {
 
     pub fn label(self) -> &'static str {
         match self {
-            Channel::Stable => "Stabile Versionen",
-            Channel::Snapshot => "Snapshots: jeder neue Stand, ungetestet",
+            Channel::Stable => tr!("Stable versions"),
+            Channel::Snapshot => tr!("Snapshots: every new state, untested"),
         }
     }
 
@@ -69,13 +71,13 @@ pub struct Release {
 /// releases over https.
 pub fn parse(json: &str) -> Result<Release, String> {
     let release: Release =
-        serde_json::from_str(json).map_err(|e| format!("version.json ist ungültig: {e}"))?;
+        serde_json::from_str(json).map_err(|e| tr!("version.json is invalid: {}", e))?;
     if !release.apk.starts_with(&format!("{RELEASES}/download/")) {
-        return Err("version.json zeigt auf eine fremde Adresse.".into());
+        return Err(tr!("version.json points to a foreign address.").into());
     }
     let hex = release.sha256.len() == 64 && release.sha256.chars().all(|c| c.is_ascii_hexdigit());
     if !hex {
-        return Err("version.json hat keine gültige Prüfsumme.".into());
+        return Err(tr!("version.json has no valid checksum.").into());
     }
     Ok(release)
 }

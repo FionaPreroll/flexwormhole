@@ -1,0 +1,8 @@
+Manche TV-Boxen haben keine Einstellungsseite für den Zugriff auf alle Dateien. Dann geht es über die App-Info: Berechtigungen, „Zugriff auf alle Dateien“ (oder „Dateien und Medien“), erlauben.
+
+Fehlt auch das, hilft ein Computer mit adb (Android Debug Bridge). Auf der Box die Entwickleroptionen und das USB- oder Netzwerk-Debugging einschalten, dann am Computer:
+
+adb connect <IP-Adresse der Box>
+adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow
+
+Danach Flexwormhole neu öffnen. Der Status in den Einstellungen zeigt, ob es geklappt hat.

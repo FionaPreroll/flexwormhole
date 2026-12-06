@@ -18,8 +18,11 @@ Zugriff auf alle Dateien: nur, um Dateien zum Senden auszuwählen und Empfangene
 Benachrichtigungen: zeigen den Fortschritt einer Übertragung.
 Internet und WLAN-Status: für die Übertragung selbst.
 
+Update-Suche
+Nur in der Version von GitHub, und nur wenn sie in den Einstellungen eingeschaltet ist: Die App fragt höchstens einmal am Tag bei GitHub nach einer neuen Version. Dabei sieht GitHub die IP-Adresse des Geräts.
+
 Gespeicherte Daten
-Die Einstellungen (Empfangsordner, Server) liegen nur auf dem Gerät. Empfangene Dateien liegen im gewählten Ordner. Geteilte Dateien werden für die Übertragung kurz in den privaten Zwischenspeicher der App kopiert.
+Die Einstellungen (Empfangsordner, Server, Sprache) liegen nur auf dem Gerät. Empfangene Dateien liegen im gewählten Ordner. Geteilte Dateien werden für die Übertragung kurz in den privaten Zwischenspeicher der App kopiert.
 
 Kontakt
 Fragen und Fehlermeldungen: https://github.com/FionaPreroll/flexwormhole/issues

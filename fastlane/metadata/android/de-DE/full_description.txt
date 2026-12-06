@@ -2,6 +2,8 @@ Flexwormhole schickt Dateien, Ordner und Text sicher von Gerät zu Gerät, mit d
 
 Gebaut ist die App für Android-TV-Boxen und Fernseher, die keine Dateiauswahl haben und nur mit der Fernbedienung bedient werden. Sie läuft genauso auf Handys und Tablets, mit Touch oder Gamecontroller, im Quer- und im Hochformat.
 
+Die App gibt es auf Deutsch und Englisch.
+
 <b>Funktionen</b>
 <ul>
 <li>Eigener Dateibrowser für internen Speicher, Download-Ordner, SD-Karten und USB-Sticks; mehrere Dateien oder ganze Ordner senden</li>

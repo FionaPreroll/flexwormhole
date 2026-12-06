@@ -4,6 +4,8 @@
 
 use std::path::PathBuf;
 
+use crate::tr_noop;
+
 mod android;
 #[cfg(not(target_os = "android"))]
 mod desktop;
@@ -14,6 +16,29 @@ pub use android::init;
 pub use android::*;
 #[cfg(not(target_os = "android"))]
 pub use desktop::*;
+
+/// Translates a status message of the Java updater, which is English and
+/// may end in details after a colon.
+pub fn translate_status(msg: &str) -> String {
+    let known = [
+        tr_noop!("Download failed"),
+        tr_noop!("Checksum mismatch"),
+        tr_noop!("Installation failed"),
+        tr_noop!("Installation cancelled"),
+        tr_noop!("Not available"),
+    ];
+    let (head, detail) = match msg.split_once(": ") {
+        Some((head, detail)) => (head, Some(detail)),
+        None => (msg, None),
+    };
+    match known.iter().find(|k| **k == head) {
+        Some(k) => match detail {
+            Some(detail) => format!("{}: {detail}", crate::i18n::tr(k)),
+            None => crate::i18n::tr(k).to_string(),
+        },
+        None => msg.to_string(),
+    }
+}
 
 /// A place to browse: internal storage, an SD card, a USB drive.
 #[derive(Clone, Debug, PartialEq, Eq)]

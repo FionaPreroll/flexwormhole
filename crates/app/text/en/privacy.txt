@@ -1,0 +1,28 @@
+Flexwormhole collects no data. It has no account, no ads, no analytics and no server of its own. This page explains who sees what during a transfer. The same explanation is in PRIVACY.md in the source code.
+
+Transferred files and text
+They are end-to-end encrypted. The key is derived from the wormhole code, which only the sender and the receiver know. No server can read the content.
+
+Rendezvous server
+To find each other, both devices connect to a rendezvous server. The default is relay.magic-wormhole.io, run by the magic-wormhole project. It sees IP addresses, the time, the number at the start of the code and encrypted messages. It sees neither file names nor content.
+
+Relay server
+If the devices cannot connect directly, the encrypted data goes through a relay server (default: transit.magic-wormhole.io). It sees IP addresses and the amount of data, not the content.
+
+Own servers
+Own servers can be set in the settings. Their operator's rules apply then.
+
+Permissions
+Camera: only to read QR codes. The images are processed on the device and neither stored nor sent.
+All files access: only to pick files to send and to save received files in the chosen folder.
+Notifications: show the progress of a transfer.
+Internet and Wi-Fi state: for the transfer itself.
+
+Update check
+Only in the version from GitHub, and only when it is turned on in the settings: the app asks GitHub for a new version at most once a day. GitHub sees the IP address of the device.
+
+Stored data
+The settings (receive folder, servers, language) stay on the device. Received files are in the chosen folder. Shared files are copied to the app's private cache for the transfer.
+
+Contact
+Questions and bug reports: https://github.com/FionaPreroll/flexwormhole/issues

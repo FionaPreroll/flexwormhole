@@ -4,7 +4,8 @@ Send and receive files with the [magic-wormhole](https://magic-wormhole.readthed
 protocol on Android, built for TV boxes that have no system file picker and
 are driven by a remote control (D-pad).
 
-The user interface is currently German only; English is planned.
+The app speaks English and German: it follows the system language, which
+can be changed in the settings.
 
 Written in Rust with [Slint](https://slint.dev). Status: all planned
 features are in, but only the desktop build has been tested end to end so far;
@@ -38,6 +39,8 @@ needs testing on real devices.
   help for file access, project page (as a QR code where there is no
   browser), licences and privacy notice. Stored in the app's private folder
   (`settings.json`).
+- **English and German**, following the system language or chosen in the
+  settings.
 
 ## Plan
 
@@ -155,9 +158,28 @@ Flexwormhole is free software, licensed under the
 [GNU General Public License version 3 only](LICENSE) (GPL-3.0-only).
 See [NOTICE](NOTICE) for the code it reuses and the licenses of its
 dependencies. `crates/app/licenses.txt` lists every Rust library in the
-Android app with its licence text; the app shows it under Einstellungen.
+Android app with its licence text; the app shows it under Settings.
 Regenerate it with `scripts/update-licenses.sh` (needs
 `cargo install cargo-about --features cli`) when dependencies change.
+
+## Translations
+
+The texts in the code are English: `tr!("...")` in Rust, `@tr("...")` in
+Slint. Each language has a gettext file,
+`crates/app/lang/<code>/LC_MESSAGES/flexwormhole-app.po`, that Slint compiles
+into the app and that `crates/app/src/i18n.rs` reads for the Rust texts.
+Longer texts (privacy notice, adb help, update consent) are files in
+`crates/app/text/<code>/`. After changing texts:
+
+```sh
+scripts/i18n.py update   # add new texts to the .po files, drop old ones
+# fill in the empty msgstr lines
+scripts/i18n.py check    # CI runs this: every text needs a translation
+```
+
+A new language needs a folder under `lang/` and `text/`, a variant in
+`Lang` (`src/i18n.rs`) and, for the share menu and notification channel,
+`android/app/src/main/res/values-<code>/strings.xml`.
 
 ## Store listing
 

@@ -1,0 +1,7 @@
+When you turn this on, Flexwormhole asks GitHub for a new version when it starts, at most once a day. GitHub sees your IP address; nothing else is sent.
+
+If the app finds a new version, it tells you. It is only downloaded and installed when you choose "install", and Android asks once more before installing.
+
+These updates come straight from the GitHub project, not through an app store. Android only installs them if they are signed with the same key as the installed app.
+
+You can turn this off here at any time.

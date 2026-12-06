@@ -17,11 +17,13 @@ use slint::{ComponentHandle, Image, ModelRc, SharedString, Timer, TimerMode, Vec
 
 use crate::browser::{Browser, Kind, format_size};
 use crate::code_entry;
+use crate::i18n::{self, Lang, LongText};
 use crate::jobs::{self, Job, Update};
 use crate::nav::{Axis, Dir, FocusNav, RegionId};
 use crate::platform::{self, CameraState, Shared};
 use crate::qr;
 use crate::settings::{self, Settings};
+use crate::tr;
 #[cfg(feature = "self-update")]
 use crate::update;
 use crate::{AppWindow, Data, FileEntry, KeyCap, Nav, SettingRow};
@@ -41,33 +43,18 @@ const SCAN_ACTIONS: RegionId = 10;
 const SUB_ACTIONS: RegionId = 11;
 
 const REPO_URL: &str = "https://github.com/FionaPreroll/flexwormhole";
-const ADB_HELP: &str = "Manche TV-Boxen haben keine Einstellungsseite für den Zugriff auf alle \
-    Dateien. Dann geht es über die App-Info: Berechtigungen, „Zugriff auf alle Dateien“ \
-    (oder „Dateien und Medien“), erlauben.\n\n\
-    Fehlt auch das, hilft ein Computer mit adb (Android Debug Bridge). Auf der Box die \
-    Entwickleroptionen und das USB- oder Netzwerk-Debugging einschalten, dann am Computer:\n\n\
-    adb connect <IP-Adresse der Box>\n\
-    adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow\n\n\
-    Danach Flexwormhole neu öffnen. Der Status in den Einstellungen zeigt, ob es geklappt hat.";
 const LICENSE_TEXT: &str = include_str!("../../../LICENSE");
 const NOTICE_TEXT: &str = include_str!("../../../NOTICE");
-const PRIVACY_TEXT: &str = include_str!("../privacy-de.txt");
 const LIBRARIES_TEXT: &str = include_str!("../licenses.txt");
-#[cfg(feature = "self-update")]
-const UPDATE_CONSENT: &str = "Wenn du das einschaltest, fragt Flexwormhole beim Start, \
-    höchstens einmal am Tag, bei GitHub nach einer neuen Version. Dabei sieht GitHub deine \
-    IP-Adresse; sonst wird nichts übertragen.\n\n\
-    Findet die App eine neue Version, sagt sie Bescheid. Heruntergeladen und installiert wird \
-    erst, wenn du „installieren“ wählst, und Android fragt vor der Installation noch einmal.\n\n\
-    Diese Updates kommen direkt aus dem GitHub-Projekt, am App-Store vorbei. Android \
-    installiert sie nur, wenn sie mit demselben Schlüssel signiert sind wie die installierte \
-    App.\n\nDas lässt sich hier jederzeit wieder ausschalten.";
+fn access_hint() -> &'static str {
+    tr!(
+        "If “Allow access” does not work (some TV boxes): “Open app info”, then allow “All files access” under Permissions. Or with adb: adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow"
+    )
+}
 
-const ACCESS_HINT: &str = "Klappt „Zugriff erlauben“ nicht (manche TV-Boxen): „App-Info öffnen“, \
-    dann unter Berechtigungen „Zugriff auf alle Dateien“ erlauben. Oder per adb: \
-    adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow";
-const APP_INFO_HINT: &str =
-    "App-Info geöffnet: unter Berechtigungen „Zugriff auf alle Dateien“ erlauben.";
+fn app_info_hint() -> &'static str {
+    tr!("App info opened: allow “All files access” under Permissions.")
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -102,6 +89,7 @@ enum RecvAction {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SettingAction {
+    Language,
     ReceiveDir,
     CopyText,
     CustomServer,
@@ -243,6 +231,14 @@ fn post(f: impl FnOnce(&mut App) + Send + 'static) {
     });
 }
 
+/// The language the settings ask for: a fixed one, or the system's.
+fn language_of(settings: &Settings) -> Lang {
+    match settings.language.as_str() {
+        "system" | "" => Lang::from_locale(&platform::system_language()),
+        code => Lang::from_locale(code),
+    }
+}
+
 /// The servers to use: environment variables (for testing) win over the
 /// settings. The flag says whether they did.
 fn server_config(settings: &Settings) -> (ServerConfig, bool) {
@@ -365,6 +361,7 @@ impl App {
         let downloads = platform::download_dir();
         let settings_path = platform::config_dir().join("settings.json");
         let settings = Settings::load(&settings_path);
+        i18n::set_language(language_of(&settings));
         let (server, server_from_env) = server_config(&settings);
         let (version_name, version_code) =
             platform::app_version().unwrap_or_else(|| (flexwormhole_core::VERSION.to_string(), 0));
@@ -410,12 +407,12 @@ impl App {
 
         let data = ui.global::<Data>();
         let version = app.borrow().version_name.clone();
-        data.set_version(format!("Version {version}").into());
+        data.set_version(tr!("Version {}", version).into());
         data.set_files(files.into());
         app.borrow().show_keys();
         let receive_dir = app.borrow().receive_dir();
         data.set_receive_dir(receive_dir.to_string_lossy().as_ref().into());
-        data.set_scan_actions(strings(["Abbrechen"]));
+        data.set_scan_actions(strings([tr!("Cancel")]));
 
         {
             let mut a = app.borrow_mut();
@@ -665,7 +662,7 @@ impl App {
         match self.page {
             Page::Transfer => {
                 if self.transfer.running {
-                    self.toast("Zum Abbrechen „Abbrechen“ wählen");
+                    self.toast(tr!("To stop, choose “Cancel”"));
                 } else {
                     self.close_transfer();
                 }
@@ -807,19 +804,19 @@ impl App {
         if n > 0 {
             actions.push(SendAction::SendSelected);
             labels.push(if n == 1 {
-                "1 Datei senden".into()
+                tr!("Send 1 file").into()
             } else {
-                format!("{n} Dateien senden")
+                tr!("Send {} files", n)
             });
             actions.push(SendAction::ClearSelection);
-            labels.push("Abwählen".into());
+            labels.push(tr!("Deselect").into());
         }
         if self.browser.location.is_some() {
             actions.push(SendAction::SendFolder);
-            labels.push("Ganzen Ordner".into());
+            labels.push(tr!("Whole folder").into());
         }
         actions.push(SendAction::SendClipboard);
-        labels.push("Zwischenablage".into());
+        labels.push(tr!("Clipboard").into());
         self.send_actions = actions;
         self.nav.set_len(SEND_ACTIONS, labels.len());
         self.with_ui(|ui| ui.global::<Data>().set_send_actions(strings(labels)));
@@ -828,18 +825,17 @@ impl App {
 
     fn refresh_access(&mut self) {
         let missing = !self.access;
-        let labels: &[&str] = if cfg!(target_os = "android") {
-            &["Zugriff erlauben", "App-Info öffnen"]
-        } else {
-            &["Zugriff erlauben"]
-        };
+        let mut labels = vec![tr!("Allow access")];
+        if cfg!(target_os = "android") {
+            labels.push(tr!("Open app info"));
+        }
         self.nav
             .set_len(ACCESS, if missing { labels.len() } else { 0 });
         self.with_ui(|ui| {
             let data = ui.global::<Data>();
             data.set_access_missing(missing);
             data.set_access_actions(strings(labels.iter().copied()));
-            data.set_access_hint(ACCESS_HINT.into());
+            data.set_access_hint(access_hint().into());
         });
         self.relink();
     }
@@ -847,18 +843,18 @@ impl App {
     fn request_access(&mut self) {
         match platform::request_all_files_access() {
             platform::AccessScreen::AllFilesAccess => {}
-            platform::AccessScreen::AppInfo => self.toast(APP_INFO_HINT),
-            platform::AccessScreen::None => {
-                self.toast("Keine Einstellungsseite gefunden. Bleibt nur adb, siehe Hinweis.")
-            }
+            platform::AccessScreen::AppInfo => self.toast(app_info_hint()),
+            platform::AccessScreen::None => self.toast(tr!(
+                "No settings screen found. Only adb is left, see the hint."
+            )),
         }
     }
 
     fn open_app_info(&mut self) {
         if platform::open_app_settings() {
-            self.toast(APP_INFO_HINT);
+            self.toast(app_info_hint());
         } else {
-            self.toast("Die App-Info lässt sich nicht öffnen.");
+            self.toast(tr!("Cannot open the app info."));
         }
     }
 
@@ -877,8 +873,12 @@ impl App {
                     self.sync_focus();
                     self.set_status("");
                 } else if let Some(e) = self.browser.error.clone() {
-                    let hint = if self.access { "" } else { " Zugriff fehlt." };
-                    self.toast(&format!("{e}{hint}"));
+                    let hint = if self.access {
+                        ""
+                    } else {
+                        tr!("Access is missing.")
+                    };
+                    self.toast(format!("{e} {hint}").trim_end());
                 }
             }
             Kind::Parent => self.go_up(),
@@ -915,7 +915,7 @@ impl App {
             }
             SendAction::SendSelected => {
                 if self.browser.selected.is_empty() {
-                    self.toast("Erst Dateien auswählen: OK auf einer Datei");
+                    self.toast(tr!("Select files first: OK on a file"));
                     return;
                 }
                 let files: Vec<PathBuf> = self.browser.selected.iter().cloned().collect();
@@ -933,7 +933,7 @@ impl App {
                     .map(|ui| ui.invoke_paste_text().to_string())
                     .unwrap_or_default();
                 if text.is_empty() {
-                    self.toast("Die Zwischenablage ist leer oder enthält keinen Text.");
+                    self.toast(tr!("The clipboard is empty or holds no text."));
                 } else {
                     self.start_send_text(text);
                 }
@@ -975,13 +975,13 @@ impl App {
 
     fn refresh_recv_actions(&mut self) {
         let mut actions = vec![RecvAction::Receive, RecvAction::Paste];
-        let mut labels = vec!["Empfangen", "Einfügen"];
+        let mut labels = vec![tr!("Receive"), tr!("Paste")];
         if platform::has_camera() {
             actions.push(RecvAction::Scan);
-            labels.push("QR scannen");
+            labels.push(tr!("Scan QR"));
         }
         actions.push(RecvAction::Clear);
-        labels.push("Leeren");
+        labels.push(tr!("Clear"));
         self.recv_actions = actions;
         self.nav.set_len(RECV_ACTIONS, labels.len());
         self.with_ui(|ui| ui.global::<Data>().set_recv_actions(strings(labels)));
@@ -999,9 +999,9 @@ impl App {
                 match parse_code(&text) {
                     Some(input) => {
                         self.set_code(&input.code);
-                        self.toast("Code eingefügt");
+                        self.toast(tr!("Code pasted"));
                     }
-                    None => self.toast("In der Zwischenablage ist kein Wormhole-Code."),
+                    None => self.toast(tr!("There is no wormhole code in the clipboard.")),
                 }
             }
             RecvAction::Scan => self.start_scan(),
@@ -1012,7 +1012,7 @@ impl App {
     fn start_receive(&mut self) {
         let code = self.code();
         let Some(input) = parse_code(&code) else {
-            self.toast("Das ist kein vollständiger Code, z. B. 7-guitarist-revenge");
+            self.toast(tr!("That is not a complete code, e.g. 7-guitarist-revenge"));
             return;
         };
         self.receive_code(input.code, input.rendezvous_url);
@@ -1025,13 +1025,13 @@ impl App {
         }
         self.with_ui(|ui| ui.invoke_focus_navigation());
         self.begin_transfer(
-            "Empfangen".into(),
+            tr!("Receive").into(),
             String::new(),
             false,
             false,
             Job::Receive { code, server },
         );
-        self.transfer.detail = "Verbinde mit dem Sender …".into();
+        self.transfer.detail = tr!("Connecting to the sender …").into();
         self.show_transfer();
     }
 
@@ -1046,113 +1046,124 @@ impl App {
 
     fn save_settings(&mut self) {
         if let Err(e) = self.settings.save(&self.settings_path) {
-            self.toast(&format!("Einstellungen nicht gespeichert: {e}"));
+            self.toast(&tr!("Settings not saved: {}", e));
         }
     }
 
     fn refresh_settings(&mut self) {
         let mut r = Rows::default();
 
-        r.heading("Empfangen");
+        r.heading(tr!("Language"));
+        let lang = i18n::language();
+        let value = if self.settings.language == "system" {
+            tr!("System ({})", lang.name())
+        } else {
+            lang.name().to_string()
+        };
+        // In both languages, so that it can be found in either.
+        r.action(SettingAction::Language, "Sprache · Language", &value);
+
+        r.heading(tr!("Receive"));
         r.action(
             SettingAction::ReceiveDir,
-            "Empfangsordner",
+            tr!("Receive folder"),
             &self.receive_dir().to_string_lossy(),
         );
         r.switch(
             SettingAction::CopyText,
-            "Empfangenen Text in die Zwischenablage kopieren",
+            tr!("Copy received text to the clipboard"),
             "",
             self.settings.copy_text,
         );
 
-        r.heading("Verbindung");
+        r.heading(tr!("Connection"));
         r.switch(
             SettingAction::CustomServer,
-            "Eigene Server verwenden",
+            tr!("Use own servers"),
             if self.settings.custom_server {
                 ""
             } else {
-                "Aus: die öffentlichen Server des magic-wormhole-Projekts"
+                tr!("Off: the public servers of the magic-wormhole project")
             },
             self.settings.custom_server,
         );
         if self.settings.custom_server {
             r.action(
                 SettingAction::EditRendezvous,
-                "Vermittlungsserver (Rendezvous)",
+                tr!("Rendezvous server"),
                 &self.settings.rendezvous_url,
             );
             r.action(
                 SettingAction::EditTransit,
-                "Relay-Server (Transit)",
+                tr!("Relay server (transit)"),
                 &self.settings.transit_url,
             );
             r.action(
                 SettingAction::ResetServer,
-                "Auf die öffentlichen Server zurücksetzen",
+                tr!("Reset to the public servers"),
                 "",
             );
         }
         if self.server_from_env {
-            r.hint(&format!(
-                "Umgebungsvariablen legen die Server fest: {} und {}",
-                self.server.rendezvous_url, self.server.transit_url
+            r.hint(&tr!(
+                "Environment variables set the servers: {} and {}",
+                self.server.rendezvous_url,
+                self.server.transit_url
             ));
         }
-        r.hint("Beide Geräte müssen denselben Vermittlungsserver nutzen.");
+        r.hint(tr!("Both devices must use the same rendezvous server."));
 
-        r.heading("Speicherzugriff");
+        r.heading(tr!("Storage access"));
         r.hint(if self.access {
-            "Erteilt: Flexwormhole kann alle Dateien lesen und in jeden Ordner speichern."
+            tr!("Granted: Flexwormhole can read all files and save to any folder.")
         } else {
-            "Fehlt: ohne Zugriff auf alle Dateien zeigt die Dateiauswahl nur wenig. \
-             Senden über das Teilen-Menü anderer Apps geht trotzdem."
+            tr!("Missing: without all files access the file browser shows little. Sending from the share menu of other apps still works.")
         });
         if !self.access {
             r.action(
                 SettingAction::Access,
-                "Zugriff erlauben",
-                "Öffnet die Systemseite, sonst die App-Info",
+                tr!("Allow access"),
+                tr!("Opens the system screen, or else the app info"),
             );
         }
         if cfg!(target_os = "android") {
             r.action(
                 SettingAction::AppSettings,
-                "App-Info öffnen",
-                "Berechtigungen: Zugriff auf alle Dateien, Kamera, Benachrichtigungen",
+                tr!("Open app info"),
+                tr!("Permissions: all files access, camera, notifications"),
             );
         }
         r.action(
             SettingAction::AdbHelp,
-            "Hilfe: Zugriff ohne Einstellungsseite",
-            "Über die App-Info oder per adb",
+            tr!("Help: access without a settings screen"),
+            tr!("Through the app info or with adb"),
         );
 
         #[cfg(feature = "self-update")]
         self.update_rows(&mut r);
 
-        r.heading("Über Flexwormhole");
+        r.heading(tr!("About Flexwormhole"));
         let build = if self.version_code > 0 {
-            format!(" (Build {})", self.version_code)
+            format!(" ({})", tr!("build {}", self.version_code))
         } else {
             String::new()
         };
-        r.hint(&format!(
-            "Version {}{build}. Freie Software unter der GPL-3.0.",
-            self.version_name
+        r.hint(&tr!(
+            "Version {}{}. Free software under the GPL-3.0.",
+            self.version_name,
+            build
         ));
         r.action(
             SettingAction::ProjectPage,
-            "Projektseite",
+            tr!("Project page"),
             "github.com/FionaPreroll/flexwormhole",
         );
-        r.action(SettingAction::Privacy, "Datenschutz", "");
-        r.action(SettingAction::License, "Lizenz", "GPL-3.0-only");
+        r.action(SettingAction::Privacy, tr!("Privacy"), "");
+        r.action(SettingAction::License, tr!("Licence"), "GPL-3.0-only");
         r.action(
             SettingAction::Libraries,
-            "Verwendete Bibliotheken",
-            "Lizenzen der eingebauten Rust-Bibliotheken",
+            tr!("Libraries used"),
+            tr!("Licences of the built-in Rust libraries"),
         );
 
         self.nav.set_len(SETTINGS, r.actions.len());
@@ -1167,6 +1178,18 @@ impl App {
 
     fn setting_action(&mut self, action: SettingAction) {
         match action {
+            SettingAction::Language => {
+                // System, then each language in turn.
+                self.settings.language = match self.settings.language.as_str() {
+                    "system" | "" => "en",
+                    "en" => "de",
+                    _ => "system",
+                }
+                .into();
+                self.save_settings();
+                i18n::set_language(language_of(&self.settings));
+                self.retranslate();
+            }
             SettingAction::ReceiveDir => self.open_folder_choice(),
             SettingAction::CopyText => {
                 self.settings.copy_text = !self.settings.copy_text;
@@ -1187,48 +1210,56 @@ impl App {
                 self.apply_server();
                 self.nav.focus(SETTINGS, 2);
                 self.sync_focus();
-                self.toast("Öffentliche Server eingestellt");
+                self.toast(tr!("Public servers set"));
             }
             SettingAction::Access => {
                 if self.access {
-                    self.toast("Der Zugriff ist bereits erteilt.");
+                    self.toast(tr!("Access is already granted."));
                 } else {
                     self.request_access();
                 }
             }
             SettingAction::AppSettings => self.open_app_info(),
             SettingAction::AdbHelp => {
-                self.open_text("Zugriff auf alle Dateien", ADB_HELP.into(), None)
+                self.open_text(
+                    tr!("All files access"),
+                    i18n::long_text(LongText::AdbHelp).into(),
+                    None,
+                )
             }
             SettingAction::ProjectPage => {
                 if platform::open_url(REPO_URL) {
-                    self.toast("Projektseite im Browser geöffnet");
+                    self.toast(tr!("Project page opened in the browser"));
                 } else {
                     self.open_text(
-                        "Projektseite",
-                        format!(
-                            "Kein Browser gefunden. Die Adresse lautet\n\n{REPO_URL}\n\n\
-                             Mit dem Handy lässt sie sich über den QR-Code öffnen."
+                        tr!("Project page"),
+                        tr!(
+                            "No browser found. The address is\n\n{}\n\nA phone can open it with the QR code.",
+                            REPO_URL
                         ),
                         Some(REPO_URL),
                     );
                 }
             }
-            SettingAction::Privacy => self.open_text("Datenschutz", PRIVACY_TEXT.into(), None),
+            SettingAction::Privacy => self.open_text(
+                tr!("Privacy"),
+                i18n::long_text(LongText::Privacy).into(),
+                None,
+            ),
             SettingAction::License => self.open_text(
-                "Lizenz",
+                tr!("Licence"),
                 format!(
-                    "Flexwormhole ist freie Software: Du darfst sie nach den Bedingungen der \
-                     GNU General Public License, Version 3, nutzen, weitergeben und ändern. \
-                     Sie kommt ohne jede Gewährleistung.\n\n\
-                     Quellcode: {REPO_URL}\n\
-                     Version {}\n\n{NOTICE_TEXT}\n\n{LICENSE_TEXT}",
-                    self.version_name
+                    "{}\n\n{NOTICE_TEXT}\n\n{LICENSE_TEXT}",
+                    tr!(
+                        "Flexwormhole is free software: you may use, share and change it under the terms of the GNU General Public License, version 3. It comes without any warranty.\n\nSource code: {}\nVersion {}",
+                        REPO_URL,
+                        self.version_name
+                    )
                 ),
                 None,
             ),
             SettingAction::Libraries => {
-                self.open_text("Verwendete Bibliotheken", LIBRARIES_TEXT.into(), None)
+                self.open_text(tr!("Libraries used"), LIBRARIES_TEXT.into(), None)
             }
             #[cfg(feature = "self-update")]
             SettingAction::UpdateEnabled => {
@@ -1257,6 +1288,27 @@ impl App {
             #[cfg(feature = "self-update")]
             SettingAction::UpdateInstall => self.download_update(),
         }
+    }
+
+    /// Shows the texts set from Rust again, after a change of language. The
+    /// Slint texts follow by themselves.
+    fn retranslate(&mut self) {
+        let version = self.version_name.clone();
+        let downloads = self.downloads.clone();
+        self.browser.set_volumes(platform::volumes(), &downloads);
+        self.refresh_files();
+        self.refresh_send_actions();
+        self.refresh_recv_actions();
+        self.refresh_access();
+        #[cfg(feature = "self-update")]
+        self.updates.message.clear();
+        self.refresh_settings();
+        self.with_ui(|ui| {
+            let data = ui.global::<Data>();
+            data.set_version(tr!("Version {}", version).into());
+            data.set_scan_actions(strings([tr!("Cancel")]));
+        });
+        self.set_status("");
     }
 
     /// Uses the servers from the settings (unless environment variables
@@ -1304,18 +1356,18 @@ impl App {
         let page = page.min(n.saturating_sub(1));
         self.text_page = page;
         let title = if n > 1 {
-            format!("{} (Seite {} von {n})", self.text_title, page + 1)
+            tr!("{} (page {} of {})", self.text_title, page + 1, n)
         } else {
             self.text_title.clone()
         };
         let mut actions = Vec::new();
         if page + 1 < n {
-            actions.push((SubAction::NextPage, "Nächste Seite"));
+            actions.push((SubAction::NextPage, tr!("Next page")));
         }
         if page > 0 {
-            actions.push((SubAction::PrevPage, "Vorherige Seite"));
+            actions.push((SubAction::PrevPage, tr!("Previous page")));
         }
-        actions.push((SubAction::Close, "Schließen"));
+        actions.push((SubAction::Close, tr!("Close")));
         let text = self.text_pages.get(page).cloned().unwrap_or_default();
         self.set_sub(&title, &text, actions);
         self.sync_focus();
@@ -1324,15 +1376,17 @@ impl App {
     fn open_edit(&mut self, target: EditTarget) {
         let (title, hint, value) = match target {
             EditTarget::Rendezvous => (
-                "Vermittlungsserver",
-                "Bringt Sender und Empfänger zusammen. Adresse mit ws:// oder wss://, \
-                 z. B. ws://relay.magic-wormhole.io:4000/v1",
+                tr!("Rendezvous server"),
+                tr!(
+                    "Brings sender and receiver together. Address with ws:// or wss://, e.g. ws://relay.magic-wormhole.io:4000/v1"
+                ),
                 self.settings.rendezvous_url.clone(),
             ),
             EditTarget::Transit => (
-                "Relay-Server",
-                "Leitet die Daten weiter, wenn keine direkte Verbindung klappt. \
-                 Adresse mit tcp:// und Port, z. B. tcp://transit.magic-wormhole.io:4001",
+                tr!("Relay server"),
+                tr!(
+                    "Passes the data on when no direct connection works. Address with tcp:// and port, e.g. tcp://transit.magic-wormhole.io:4001"
+                ),
                 self.settings.transit_url.clone(),
             ),
         };
@@ -1341,10 +1395,10 @@ impl App {
             title,
             hint,
             vec![
-                (SubAction::ApplyEdit, "Übernehmen"),
-                (SubAction::ClearEdit, "Leeren"),
-                (SubAction::DefaultEdit, "Öffentlicher Server"),
-                (SubAction::Close, "Abbrechen"),
+                (SubAction::ApplyEdit, tr!("Apply")),
+                (SubAction::ClearEdit, tr!("Clear")),
+                (SubAction::DefaultEdit, tr!("Public server")),
+                (SubAction::Close, tr!("Cancel")),
             ],
         );
         self.with_ui(|ui| ui.global::<Data>().set_edit_text(value.into()));
@@ -1374,7 +1428,7 @@ impl App {
             EditTarget::Transit => settings::check_transit(&text),
         };
         if let Err(msg) = check {
-            self.toast(msg);
+            self.toast(i18n::tr(msg));
             return;
         }
         match target {
@@ -1383,7 +1437,7 @@ impl App {
         }
         self.apply_server();
         self.close_sub();
-        self.toast("Gespeichert");
+        self.toast(tr!("Saved"));
     }
 
     fn open_folder_choice(&mut self) {
@@ -1395,7 +1449,7 @@ impl App {
             picker.show_volumes(platform::volumes(), &downloads);
         }
         self.saved_browser = Some(std::mem::replace(&mut self.browser, picker));
-        self.set_sub("Empfangsordner wählen", "", Vec::new());
+        self.set_sub(tr!("Choose the receive folder"), "", Vec::new());
         self.refresh_files();
         self.refresh_folder_actions();
         self.nav.focus(FILES, 0);
@@ -1408,12 +1462,12 @@ impl App {
         }
         let mut actions = Vec::new();
         if self.browser.location.is_some() {
-            actions.push((SubAction::ChooseFolder, "Diesen Ordner wählen"));
+            actions.push((SubAction::ChooseFolder, tr!("Choose this folder")));
         }
         if self.settings.receive_dir.is_some() {
-            actions.push((SubAction::DefaultFolder, "Download-Ordner"));
+            actions.push((SubAction::DefaultFolder, tr!("Download folder")));
         }
-        actions.push((SubAction::Close, "Abbrechen"));
+        actions.push((SubAction::Close, tr!("Cancel")));
         let labels: Vec<&str> = actions.iter().map(|&(_, l)| l).collect();
         self.sub_actions = actions.iter().map(|&(a, _)| a).collect();
         self.nav.set_len(SUB_ACTIONS, labels.len());
@@ -1425,7 +1479,7 @@ impl App {
         if let Some(dir) = &dir
             && !settings::is_writable(dir)
         {
-            self.toast("In diesen Ordner darf Flexwormhole nicht schreiben.");
+            self.toast(tr!("Flexwormhole may not write to this folder."));
             return;
         }
         // The Download folder itself is the default, not a choice.
@@ -1438,7 +1492,7 @@ impl App {
         });
         self.close_sub();
         self.refresh_settings();
-        self.toast("Empfangsordner gespeichert");
+        self.toast(tr!("Receive folder saved"));
     }
 
     fn sub_action(&mut self, action: SubAction) {
@@ -1511,52 +1565,56 @@ impl App {
             return;
         }
         let channel = update::Channel::from_setting(&self.settings.update_channel);
-        r.heading("Updates");
+        r.heading(tr!("Updates"));
         r.switch(
             SettingAction::UpdateEnabled,
-            "Automatisch nach Updates suchen",
+            tr!("Check for updates automatically"),
             if self.settings.update_enabled {
-                "Fragt GitHub beim Start, höchstens einmal am Tag"
+                tr!("Asks GitHub at start, at most once a day")
             } else {
-                "Aus"
+                tr!("Off")
             },
             self.settings.update_enabled,
         );
-        r.action(SettingAction::UpdateChannel, "Kanal", channel.label());
+        r.action(
+            SettingAction::UpdateChannel,
+            tr!("Channel"),
+            channel.label(),
+        );
         let status = if self.updates.busy {
-            "Läuft …".to_string()
+            tr!("Running …").to_string()
         } else {
             self.updates.message.clone()
         };
         r.action(
             SettingAction::UpdateCheck,
-            "Jetzt nach Updates suchen",
+            tr!("Check for updates now"),
             &status,
         );
         if let Some(found) = &self.updates.found {
             r.action(
                 SettingAction::UpdateInstall,
-                &format!("Version {} installieren", found.version_name),
-                "Lädt die APK von GitHub; Android fragt vor der Installation",
+                &tr!("Install version {}", found.version_name),
+                tr!("Downloads the APK from GitHub; Android asks before installing"),
             );
         }
-        r.hint(
-            "Updates kommen direkt von GitHub, am App-Store vorbei. \
-             Sie gelten nur für diese GitHub-Version der App.",
-        );
+        r.hint(tr!(
+            "Updates come straight from GitHub, not through an app store. They are only for this GitHub version of the app."
+        ));
     }
 
     #[cfg(feature = "self-update")]
     fn open_update_consent(&mut self) {
-        self.text_title = "Automatische Updates".into();
-        self.text_pages = vec![UPDATE_CONSENT.into()];
+        let consent = i18n::long_text(LongText::UpdateConsent);
+        self.text_title = tr!("Automatic updates").into();
+        self.text_pages = vec![consent.into()];
         self.text_page = 0;
         self.set_sub(
-            "Automatische Updates",
-            UPDATE_CONSENT,
+            tr!("Automatic updates"),
+            consent,
             vec![
-                (SubAction::EnableUpdates, "Einschalten"),
-                (SubAction::Close, "Abbrechen"),
+                (SubAction::EnableUpdates, tr!("Turn on")),
+                (SubAction::Close, tr!("Cancel")),
             ],
         );
         self.nav.focus(SUB_ACTIONS, 0);
@@ -1587,7 +1645,7 @@ impl App {
         let installed = self.version_code;
         std::thread::spawn(move || {
             let result = platform::update_fetch(&url)
-                .ok_or_else(|| "GitHub ist nicht erreichbar.".to_string())
+                .ok_or_else(|| tr!("Cannot reach GitHub.").to_string())
                 .and_then(|json| update::parse(&json))
                 .map(|r| update::newer(r, installed));
             post(move |app| app.on_update_checked(result, manual));
@@ -1597,25 +1655,25 @@ impl App {
     #[cfg(feature = "self-update")]
     fn on_update_checked(&mut self, result: Result<Option<update::Release>, String>, manual: bool) {
         self.updates.busy = false;
-        let when = "zuletzt eben geprüft";
+        let when = tr!("checked just now");
         match result {
             Ok(Some(release)) => {
                 self.settings.update_checked = update::now_secs();
                 self.save_settings();
-                self.toast(&format!(
-                    "Version {} ist verfügbar: Einstellungen, Updates",
+                self.toast(&tr!(
+                    "Version {} is available: Settings, Updates",
                     release.version_name
                 ));
-                self.updates.message = format!("Version {}, {when}", release.version_name);
+                self.updates.message = tr!("Version {}, {}", release.version_name, when);
                 self.updates.found = Some(release);
             }
             Ok(None) => {
                 self.settings.update_checked = update::now_secs();
                 self.save_settings();
                 self.updates.found = None;
-                self.updates.message = format!("Aktuell, {when}");
+                self.updates.message = tr!("Up to date, {}", when);
                 if manual {
-                    self.toast("Flexwormhole ist aktuell.");
+                    self.toast(tr!("Flexwormhole is up to date."));
                 }
             }
             Err(e) => {
@@ -1637,7 +1695,7 @@ impl App {
             return;
         }
         self.updates.busy = true;
-        self.toast("Lade das Update …");
+        self.toast(tr!("Downloading the update …"));
         self.refresh_settings();
         std::thread::spawn(move || {
             let result = platform::update_download(&release.apk, &release.sha256);
@@ -1651,19 +1709,18 @@ impl App {
         match result {
             Ok(path) => match platform::update_install(&path) {
                 platform::UpdateInstall::Started => {
-                    self.toast("Android fragt jetzt, ob das Update installiert werden soll.")
+                    self.toast(tr!("Android now asks whether to install the update."))
                 }
-                platform::UpdateInstall::NeedsPermission => self.toast(
-                    "Bitte „Unbekannte Apps installieren“ für Flexwormhole erlauben, \
-                     dann noch einmal „installieren“ wählen.",
-                ),
+                platform::UpdateInstall::NeedsPermission => self.toast(tr!(
+                    "Please allow “Install unknown apps” for Flexwormhole, then choose “Install” again."
+                )),
                 platform::UpdateInstall::Failed => {
                     let msg = platform::update_status()
-                        .unwrap_or_else(|| "Installation fehlgeschlagen".into());
-                    self.toast(&msg);
+                        .unwrap_or_else(|| "Installation failed".into());
+                    self.toast(&platform::translate_status(&msg));
                 }
             },
-            Err(e) => self.toast(&e),
+            Err(e) => self.toast(&platform::translate_status(&e)),
         }
         self.refresh_settings();
     }
@@ -1673,7 +1730,7 @@ impl App {
     fn start_send_files(&mut self, files: Vec<PathBuf>, from_selection: bool) {
         let name = match files.as_slice() {
             [one] => name_of(one),
-            many => format!("{} Dateien", many.len()),
+            many => tr!("{} files", many.len()),
         };
         let size: u64 = files
             .iter()
@@ -1682,14 +1739,14 @@ impl App {
             .map(|m| m.len())
             .sum();
         let detail = if files.len() == 1 && files[0].is_dir() {
-            format!("Ordner „{name}“ (wird als Zip gesendet)")
+            tr!("Folder “{}” (sent as a zip)", name)
         } else if files.len() == 1 {
-            format!("„{name}“, {}", format_size(size))
+            tr!("“{}”, {}", name, format_size(size))
         } else {
-            format!("{name}, {} (werden als Zip gesendet)", format_size(size))
+            tr!("{}, {} (sent as a zip)", name, format_size(size))
         };
         self.begin_transfer(
-            "Senden".into(),
+            tr!("Send").into(),
             name,
             true,
             from_selection,
@@ -1703,13 +1760,13 @@ impl App {
         let preview: String = text.chars().take(2000).collect();
         let chars = text.chars().count();
         self.begin_transfer(
-            "Text senden".into(),
-            "Text".into(),
+            tr!("Send text").into(),
+            tr!("Text").into(),
             true,
             false,
             Job::SendText(text),
         );
-        self.transfer.detail = format!("Text aus der Zwischenablage, {chars} Zeichen");
+        self.transfer.detail = tr!("Text from the clipboard, {} characters", chars);
         self.transfer.text = preview;
         self.show_transfer();
     }
@@ -1723,12 +1780,12 @@ impl App {
         job: Job,
     ) {
         if self.cancel.is_some() {
-            self.toast("Es läuft schon eine Übertragung.");
+            self.toast(tr!("A transfer is already running."));
             return;
         }
         self.transfer = TransferView {
             title,
-            status: "Verbinde mit dem Server …".into(),
+            status: tr!("Connecting to the server …").into(),
             progress: -1.0,
             running: true,
             actions: vec![TransferAction::Cancel],
@@ -1750,17 +1807,17 @@ impl App {
         );
         self.cancel = Some(cancel);
         let title = self.notification_title();
-        platform::transfer_started(&title, "Verbinde …", -1);
+        platform::transfer_started(&title, tr!("Connecting …"), -1);
         self.last_notification = Some(Instant::now());
     }
 
     fn notification_title(&self) -> String {
         if self.transfer.sending {
-            format!("Sende {}", self.transfer.name)
+            tr!("Sending {}", self.transfer.name)
         } else if self.transfer.name.is_empty() {
-            "Empfange".into()
+            tr!("Receiving").into()
         } else {
-            format!("Empfange {}", self.transfer.name)
+            tr!("Receiving {}", self.transfer.name)
         }
     }
 
@@ -1770,10 +1827,10 @@ impl App {
             .actions
             .iter()
             .map(|a| match a {
-                TransferAction::Cancel => "Abbrechen",
-                TransferAction::Done => "Fertig",
-                TransferAction::Copy => "Kopieren",
-                TransferAction::SaveText => "Als Datei speichern",
+                TransferAction::Cancel => tr!("Cancel"),
+                TransferAction::Done => tr!("Done"),
+                TransferAction::Copy => tr!("Copy"),
+                TransferAction::SaveText => tr!("Save as file"),
             })
             .collect();
         self.nav.set_len(TRANSFER_ACTIONS, actions.len());
@@ -1809,8 +1866,8 @@ impl App {
         let t = &mut self.transfer;
         match event {
             Event::Zipping { done, total } => {
-                t.status = format!(
-                    "Packe Zip-Datei … {} von {}",
+                t.status = tr!(
+                    "Packing the zip file … {} of {}",
                     format_size(done),
                     format_size(total)
                 );
@@ -1820,21 +1877,21 @@ impl App {
                     -1.0
                 };
             }
-            Event::Connecting => t.status = "Verbinde mit dem Server …".into(),
+            Event::Connecting => t.status = tr!("Connecting to the server …").into(),
             Event::Code(code) => {
                 t.qr = qr::qr_image(&transfer_uri(&code, &self.server));
                 t.code = code;
-                t.status = "Warte auf den Empfänger …".into();
+                t.status = tr!("Waiting for the receiver …").into();
                 t.progress = -1.0;
             }
             Event::Offer { name, size } => {
-                t.detail = format!("„{name}“, {}", format_size(size));
+                t.detail = tr!("“{}”, {}", name, format_size(size));
                 t.name = name;
             }
             Event::Connected(connection) => {
                 t.status = match connection {
-                    Connection::Direct(_) => "Direkt verbunden".into(),
-                    Connection::Relay(_) => "Über den Relay-Server verbunden".into(),
+                    Connection::Direct(_) => tr!("Connected directly").into(),
+                    Connection::Relay(_) => tr!("Connected through the relay server").into(),
                 };
                 t.started = Some(Instant::now());
             }
@@ -1844,7 +1901,7 @@ impl App {
                 } else {
                     0.0
                 };
-                let mut status = format!("{} von {}", format_size(done), format_size(total));
+                let mut status = tr!("{} of {}", format_size(done), format_size(total));
                 if let Some(start) = t.started {
                     let secs = start.elapsed().as_secs_f64();
                     if secs > 1.0 {
@@ -1882,7 +1939,7 @@ impl App {
         );
         match result {
             Ok(Outcome::Sent { .. }) => {
-                t.status = "Gesendet.".into();
+                t.status = tr!("Sent.").into();
                 t.progress = 1.0;
                 if t.sent_selection {
                     self.browser.selected.clear();
@@ -1893,7 +1950,7 @@ impl App {
             Ok(Outcome::Received { path }) => {
                 platform::scan_file(&path);
                 let t = &mut self.transfer;
-                t.status = format!("Gespeichert als {}", path.display());
+                t.status = tr!("Saved as {}", path.display());
                 t.progress = 1.0;
                 // Show the new file when the browser is in that folder.
                 if self.browser.location.as_deref() == path.parent() {
@@ -1908,11 +1965,11 @@ impl App {
                     self.with_ui(|ui| ui.invoke_copy_text(text.as_str().into()));
                 }
                 let t = &mut self.transfer;
-                t.detail = format!("Text, {} Zeichen", text.chars().count());
+                t.detail = tr!("Text, {} characters", text.chars().count());
                 t.status = if copy {
-                    "Text empfangen und in die Zwischenablage kopiert.".into()
+                    tr!("Text received and copied to the clipboard.").into()
                 } else {
-                    "Text empfangen.".into()
+                    tr!("Text received.").into()
                 };
                 t.progress = -1.0;
                 t.text = text;
@@ -1923,11 +1980,11 @@ impl App {
                 ];
             }
             Ok(Outcome::Cancelled) => {
-                t.status = "Abgebrochen.".into();
+                t.status = tr!("Cancelled.").into();
                 t.progress = -1.0;
             }
             Err(e) => {
-                t.status = format!("Fehlgeschlagen: {e}");
+                t.status = tr!("Failed: {}", e);
                 t.failed = true;
                 t.progress = -1.0;
             }
@@ -1940,7 +1997,7 @@ impl App {
             TransferAction::Cancel => {
                 if let Some(cancel) = &self.cancel {
                     cancel.cancel();
-                    self.transfer.status = "Breche ab …".into();
+                    self.transfer.status = tr!("Cancelling …").into();
                     self.show_transfer();
                 }
             }
@@ -1948,11 +2005,11 @@ impl App {
             TransferAction::Copy => {
                 let text = self.transfer.text.clone();
                 self.with_ui(|ui| ui.invoke_copy_text(text.into()));
-                self.toast("In die Zwischenablage kopiert");
+                self.toast(tr!("Copied to the clipboard"));
             }
             TransferAction::SaveText => {
                 let saved = free_path(&self.receive_dir(), "Wormhole-Text.txt")
-                    .ok_or_else(|| "kein freier Name".to_string())
+                    .ok_or_else(|| tr!("no free name").to_string())
                     .and_then(|path| {
                         std::fs::write(&path, &self.transfer.text)
                             .map(|_| path)
@@ -1961,9 +2018,9 @@ impl App {
                 match saved {
                     Ok(path) => {
                         platform::scan_file(&path);
-                        self.toast(&format!("Gespeichert als {}", path.display()));
+                        self.toast(&tr!("Saved as {}", path.display()));
                     }
-                    Err(e) => self.toast(&format!("Speichern fehlgeschlagen: {e}")),
+                    Err(e) => self.toast(&tr!("Saving failed: {}", e)),
                 }
             }
         }
@@ -1978,22 +2035,24 @@ impl App {
 
     fn on_shared(&mut self, shared: Shared) {
         if self.cancel.is_some() {
-            self.toast("Es läuft schon eine Übertragung; das Geteilte wird ignoriert.");
+            self.toast(tr!(
+                "A transfer is already running; the shared items are ignored."
+            ));
             return;
         }
         match shared {
-            Shared::Busy => self.set_status("Geteilte Dateien werden vorbereitet …"),
+            Shared::Busy => self.set_status(tr!("Preparing the shared files …")),
             Shared::Text(text) => self.start_send_text(text),
             Shared::Code(link) => match parse_code(&link) {
                 Some(input) => {
                     self.set_code(&input.code);
                     self.receive_code(input.code, input.rendezvous_url);
                 }
-                None => self.toast("Der Link enthält keinen gültigen Code."),
+                None => self.toast(tr!("The link holds no valid code.")),
             },
             Shared::Files { files, error } => {
                 if let Some(e) = error {
-                    self.toast(&format!("Nicht alles ließ sich lesen: {e}"));
+                    self.toast(&tr!("Not everything could be read: {}", e));
                 }
                 if !files.is_empty() {
                     self.set_status("");
@@ -2011,7 +2070,7 @@ impl App {
         self.with_ui(|ui| {
             let d = ui.global::<Data>();
             d.set_scan_image(Image::default());
-            d.set_scan_status("Kamera startet …".into());
+            d.set_scan_status(tr!("Starting the camera …").into());
         });
         self.nav.set_len(SCAN_ACTIONS, 1);
         self.set_page(Page::Scan);
@@ -2022,13 +2081,13 @@ impl App {
         if state != self.camera {
             self.camera = state;
             let msg = match state {
-                CameraState::Running => "Kamera auf den QR-Code des anderen Geräts richten.",
-                CameraState::Waiting => "Warte auf die Kamera-Berechtigung …",
+                CameraState::Running => tr!("Point the camera at the QR code of the other device."),
+                CameraState::Waiting => tr!("Waiting for the camera permission …"),
                 CameraState::Denied => {
-                    "Keine Kamera-Berechtigung. Sie lässt sich in den App-Einstellungen erteilen."
+                    tr!("No camera permission. It can be granted in the app settings.")
                 }
-                CameraState::Failed => "Die Kamera lässt sich nicht öffnen.",
-                CameraState::Stopped => "Kamera aus.",
+                CameraState::Failed => tr!("Cannot open the camera."),
+                CameraState::Stopped => tr!("Camera off."),
             };
             self.with_ui(|ui| ui.global::<Data>().set_scan_status(msg.into()));
         }
@@ -2065,7 +2124,7 @@ impl App {
             }
             None => self.with_ui(|ui| {
                 ui.global::<Data>()
-                    .set_scan_status(format!("Kein Wormhole-Code: {text}").into())
+                    .set_scan_status(tr!("Not a wormhole code: {}", text).into())
             }),
         }
     }
@@ -2108,7 +2167,7 @@ impl App {
             let code =
                 i_slint_backend_android_activity::LAST_UNMAPPED_KEY.swap(0, Ordering::Relaxed);
             if code != 0 {
-                self.toast(&format!("Taste ohne Funktion (Android-Keycode {code})"));
+                self.toast(&tr!("Key without a function (Android key code {})", code));
             }
         }
     }

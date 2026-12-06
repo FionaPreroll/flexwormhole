@@ -1,0 +1,715 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: flexwormhole-app\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: crates/app/src/app.rs:50
+msgid "If “Allow access” does not work (some TV boxes): “Open app info”, then allow “All files access” under Permissions. Or with adb: adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow"
+msgstr "Klappt „Zugriff erlauben“ nicht (manche TV-Boxen): „App-Info öffnen“, dann unter Berechtigungen „Zugriff auf alle Dateien“ erlauben. Oder per adb: adb shell appops set --uid io.github.fionapreroll.flexwormhole MANAGE_EXTERNAL_STORAGE allow"
+
+#: crates/app/src/app.rs:56
+msgid "App info opened: allow “All files access” under Permissions."
+msgstr "App-Info geöffnet: unter Berechtigungen „Zugriff auf alle Dateien“ erlauben."
+
+#: crates/app/src/app.rs:410
+msgid "Version {}"
+msgstr "Version {}"
+
+#: crates/app/src/app.rs:415
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: crates/app/src/app.rs:665
+msgid "To stop, choose “Cancel”"
+msgstr "Zum Abbrechen „Abbrechen“ wählen"
+
+#: crates/app/src/app.rs:807
+msgid "Send 1 file"
+msgstr "1 Datei senden"
+
+#: crates/app/src/app.rs:809
+msgid "Send {} files"
+msgstr "{} Dateien senden"
+
+#: crates/app/src/app.rs:812
+msgid "Deselect"
+msgstr "Abwählen"
+
+#: crates/app/src/app.rs:816
+msgid "Whole folder"
+msgstr "Ganzen Ordner"
+
+#: crates/app/src/app.rs:819
+msgid "Clipboard"
+msgstr "Zwischenablage"
+
+#: crates/app/src/app.rs:828
+msgid "Allow access"
+msgstr "Zugriff erlauben"
+
+#: crates/app/src/app.rs:830
+msgid "Open app info"
+msgstr "App-Info öffnen"
+
+#: crates/app/src/app.rs:847
+msgid "No settings screen found. Only adb is left, see the hint."
+msgstr "Keine Einstellungsseite gefunden. Bleibt nur adb, siehe Hinweis."
+
+#: crates/app/src/app.rs:857
+msgid "Cannot open the app info."
+msgstr "Die App-Info lässt sich nicht öffnen."
+
+#: crates/app/src/app.rs:879
+msgid "Access is missing."
+msgstr "Zugriff fehlt."
+
+#: crates/app/src/app.rs:918
+msgid "Select files first: OK on a file"
+msgstr "Erst Dateien auswählen: OK auf einer Datei"
+
+#: crates/app/src/app.rs:936
+msgid "The clipboard is empty or holds no text."
+msgstr "Die Zwischenablage ist leer oder enthält keinen Text."
+
+#: crates/app/src/app.rs:978
+msgid "Receive"
+msgstr "Empfangen"
+
+#: crates/app/src/app.rs:978
+msgid "Paste"
+msgstr "Einfügen"
+
+#: crates/app/src/app.rs:981
+msgid "Scan QR"
+msgstr "QR scannen"
+
+#: crates/app/src/app.rs:984
+msgid "Clear"
+msgstr "Leeren"
+
+#: crates/app/src/app.rs:1002
+msgid "Code pasted"
+msgstr "Code eingefügt"
+
+#: crates/app/src/app.rs:1004
+msgid "There is no wormhole code in the clipboard."
+msgstr "In der Zwischenablage ist kein Wormhole-Code."
+
+#: crates/app/src/app.rs:1015
+msgid "That is not a complete code, e.g. 7-guitarist-revenge"
+msgstr "Das ist kein vollständiger Code, z. B. 7-guitarist-revenge"
+
+#: crates/app/src/app.rs:1034
+msgid "Connecting to the sender …"
+msgstr "Verbinde mit dem Sender …"
+
+#: crates/app/src/app.rs:1049
+msgid "Settings not saved: {}"
+msgstr "Einstellungen nicht gespeichert: {}"
+
+#: crates/app/src/app.rs:1056
+msgid "Language"
+msgstr "Sprache"
+
+#: crates/app/src/app.rs:1059
+msgid "System ({})"
+msgstr "System ({})"
+
+#: crates/app/src/app.rs:1069
+msgid "Receive folder"
+msgstr "Empfangsordner"
+
+#: crates/app/src/app.rs:1074
+msgid "Copy received text to the clipboard"
+msgstr "Empfangenen Text in die Zwischenablage kopieren"
+
+#: crates/app/src/app.rs:1079
+msgid "Connection"
+msgstr "Verbindung"
+
+#: crates/app/src/app.rs:1082
+msgid "Use own servers"
+msgstr "Eigene Server verwenden"
+
+#: crates/app/src/app.rs:1086
+msgid "Off: the public servers of the magic-wormhole project"
+msgstr "Aus: die öffentlichen Server des magic-wormhole-Projekts"
+
+#: crates/app/src/app.rs:1093
+msgid "Rendezvous server"
+msgstr "Vermittlungsserver (Rendezvous)"
+
+#: crates/app/src/app.rs:1098
+msgid "Relay server (transit)"
+msgstr "Relay-Server (Transit)"
+
+#: crates/app/src/app.rs:1103
+msgid "Reset to the public servers"
+msgstr "Auf die öffentlichen Server zurücksetzen"
+
+#: crates/app/src/app.rs:1108
+msgid "Environment variables set the servers: {} and {}"
+msgstr "Umgebungsvariablen legen die Server fest: {} und {}"
+
+#: crates/app/src/app.rs:1114
+msgid "Both devices must use the same rendezvous server."
+msgstr "Beide Geräte müssen denselben Vermittlungsserver nutzen."
+
+#: crates/app/src/app.rs:1116
+msgid "Storage access"
+msgstr "Speicherzugriff"
+
+#: crates/app/src/app.rs:1118
+msgid "Granted: Flexwormhole can read all files and save to any folder."
+msgstr "Erteilt: Flexwormhole kann alle Dateien lesen und in jeden Ordner speichern."
+
+#: crates/app/src/app.rs:1120
+msgid "Missing: without all files access the file browser shows little. Sending from the share menu of other apps still works."
+msgstr "Fehlt: ohne Zugriff auf alle Dateien zeigt die Dateiauswahl nur wenig. Senden über das Teilen-Menü anderer Apps geht trotzdem."
+
+#: crates/app/src/app.rs:1126
+msgid "Opens the system screen, or else the app info"
+msgstr "Öffnet die Systemseite, sonst die App-Info"
+
+#: crates/app/src/app.rs:1133
+msgid "Permissions: all files access, camera, notifications"
+msgstr "Berechtigungen: Zugriff auf alle Dateien, Kamera, Benachrichtigungen"
+
+#: crates/app/src/app.rs:1138
+msgid "Help: access without a settings screen"
+msgstr "Hilfe: Zugriff ohne Einstellungsseite"
+
+#: crates/app/src/app.rs:1139
+msgid "Through the app info or with adb"
+msgstr "Über die App-Info oder per adb"
+
+#: crates/app/src/app.rs:1145
+msgid "About Flexwormhole"
+msgstr "Über Flexwormhole"
+
+#: crates/app/src/app.rs:1147
+msgid "build {}"
+msgstr "Build {}"
+
+#: crates/app/src/app.rs:1151
+msgid "Version {}{}. Free software under the GPL-3.0."
+msgstr "Version {}{}. Freie Software unter der GPL-3.0."
+
+#: crates/app/src/app.rs:1158
+msgid "Project page"
+msgstr "Projektseite"
+
+#: crates/app/src/app.rs:1161
+msgid "Privacy"
+msgstr "Datenschutz"
+
+#: crates/app/src/app.rs:1162
+msgid "Licence"
+msgstr "Lizenz"
+
+#: crates/app/src/app.rs:1165
+msgid "Libraries used"
+msgstr "Verwendete Bibliotheken"
+
+#: crates/app/src/app.rs:1166
+msgid "Licences of the built-in Rust libraries"
+msgstr "Lizenzen der eingebauten Rust-Bibliotheken"
+
+#: crates/app/src/app.rs:1213
+msgid "Public servers set"
+msgstr "Öffentliche Server eingestellt"
+
+#: crates/app/src/app.rs:1217
+msgid "Access is already granted."
+msgstr "Der Zugriff ist bereits erteilt."
+
+#: crates/app/src/app.rs:1225
+msgid "All files access"
+msgstr "Zugriff auf alle Dateien"
+
+#: crates/app/src/app.rs:1232
+msgid "Project page opened in the browser"
+msgstr "Projektseite im Browser geöffnet"
+
+#: crates/app/src/app.rs:1236
+msgid ""
+"No browser found. The address is\n"
+"\n"
+"{}\n"
+"\n"
+"A phone can open it with the QR code."
+msgstr ""
+"Kein Browser gefunden. Die Adresse lautet\n"
+"\n"
+"{}\n"
+"\n"
+"Mit dem Handy lässt sie sich über den QR-Code öffnen."
+
+#: crates/app/src/app.rs:1253
+msgid ""
+"Flexwormhole is free software: you may use, share and change it under the terms of the GNU General Public License, version 3. It comes without any warranty.\n"
+"\n"
+"Source code: {}\n"
+"Version {}"
+msgstr ""
+"Flexwormhole ist freie Software: Du darfst sie nach den Bedingungen der GNU General Public License, Version 3, nutzen, weitergeben und ändern. Sie kommt ohne jede Gewährleistung.\n"
+"\n"
+"Quellcode: {}\n"
+"Version {}"
+
+#: crates/app/src/app.rs:1359
+msgid "{} (page {} of {})"
+msgstr "{} (Seite {} von {})"
+
+#: crates/app/src/app.rs:1365
+msgid "Next page"
+msgstr "Nächste Seite"
+
+#: crates/app/src/app.rs:1368
+msgid "Previous page"
+msgstr "Vorherige Seite"
+
+#: crates/app/src/app.rs:1370
+msgid "Close"
+msgstr "Schließen"
+
+#: crates/app/src/app.rs:1380
+msgid "Brings sender and receiver together. Address with ws:// or wss://, e.g. ws://relay.magic-wormhole.io:4000/v1"
+msgstr "Bringt Sender und Empfänger zusammen. Adresse mit ws:// oder wss://, z. B. ws://relay.magic-wormhole.io:4000/v1"
+
+#: crates/app/src/app.rs:1386
+msgid "Relay server"
+msgstr "Relay-Server"
+
+#: crates/app/src/app.rs:1387
+msgid "Passes the data on when no direct connection works. Address with tcp:// and port, e.g. tcp://transit.magic-wormhole.io:4001"
+msgstr "Leitet die Daten weiter, wenn keine direkte Verbindung klappt. Adresse mit tcp:// und Port, z. B. tcp://transit.magic-wormhole.io:4001"
+
+#: crates/app/src/app.rs:1398
+msgid "Apply"
+msgstr "Übernehmen"
+
+#: crates/app/src/app.rs:1400
+msgid "Public server"
+msgstr "Öffentlicher Server"
+
+#: crates/app/src/app.rs:1440
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: crates/app/src/app.rs:1452
+msgid "Choose the receive folder"
+msgstr "Empfangsordner wählen"
+
+#: crates/app/src/app.rs:1465
+msgid "Choose this folder"
+msgstr "Diesen Ordner wählen"
+
+#: crates/app/src/app.rs:1468
+msgid "Download folder"
+msgstr "Download-Ordner"
+
+#: crates/app/src/app.rs:1482
+msgid "Flexwormhole may not write to this folder."
+msgstr "In diesen Ordner darf Flexwormhole nicht schreiben."
+
+#: crates/app/src/app.rs:1495
+msgid "Receive folder saved"
+msgstr "Empfangsordner gespeichert"
+
+#: crates/app/src/app.rs:1568
+msgid "Updates"
+msgstr "Updates"
+
+#: crates/app/src/app.rs:1571
+msgid "Check for updates automatically"
+msgstr "Automatisch nach Updates suchen"
+
+#: crates/app/src/app.rs:1573
+msgid "Asks GitHub at start, at most once a day"
+msgstr "Fragt GitHub beim Start, höchstens einmal am Tag"
+
+#: crates/app/src/app.rs:1575
+msgid "Off"
+msgstr "Aus"
+
+#: crates/app/src/app.rs:1581
+msgid "Channel"
+msgstr "Kanal"
+
+#: crates/app/src/app.rs:1585
+msgid "Running …"
+msgstr "Läuft …"
+
+#: crates/app/src/app.rs:1591
+msgid "Check for updates now"
+msgstr "Jetzt nach Updates suchen"
+
+#: crates/app/src/app.rs:1597
+msgid "Install version {}"
+msgstr "Version {} installieren"
+
+#: crates/app/src/app.rs:1598
+msgid "Downloads the APK from GitHub; Android asks before installing"
+msgstr "Lädt die APK von GitHub; Android fragt vor der Installation"
+
+#: crates/app/src/app.rs:1601
+msgid "Updates come straight from GitHub, not through an app store. They are only for this GitHub version of the app."
+msgstr "Updates kommen direkt von GitHub, am App-Store vorbei. Sie gelten nur für diese GitHub-Version der App."
+
+#: crates/app/src/app.rs:1609
+msgid "Automatic updates"
+msgstr "Automatische Updates"
+
+#: crates/app/src/app.rs:1616
+msgid "Turn on"
+msgstr "Einschalten"
+
+#: crates/app/src/app.rs:1648
+msgid "Cannot reach GitHub."
+msgstr "GitHub ist nicht erreichbar."
+
+#: crates/app/src/app.rs:1658
+msgid "checked just now"
+msgstr "zuletzt eben geprüft"
+
+#: crates/app/src/app.rs:1663
+msgid "Version {} is available: Settings, Updates"
+msgstr "Version {} ist verfügbar: Einstellungen, Updates"
+
+#: crates/app/src/app.rs:1667
+msgid "Version {}, {}"
+msgstr "Version {}, {}"
+
+#: crates/app/src/app.rs:1674
+msgid "Up to date, {}"
+msgstr "Aktuell, {}"
+
+#: crates/app/src/app.rs:1676
+msgid "Flexwormhole is up to date."
+msgstr "Flexwormhole ist aktuell."
+
+#: crates/app/src/app.rs:1698
+msgid "Downloading the update …"
+msgstr "Lade das Update …"
+
+#: crates/app/src/app.rs:1712
+msgid "Android now asks whether to install the update."
+msgstr "Android fragt jetzt, ob das Update installiert werden soll."
+
+#: crates/app/src/app.rs:1714
+msgid "Please allow “Install unknown apps” for Flexwormhole, then choose “Install” again."
+msgstr "Bitte „Unbekannte Apps installieren“ für Flexwormhole erlauben, dann noch einmal „installieren“ wählen."
+
+#: crates/app/src/app.rs:1733
+msgid "{} files"
+msgstr "{} Dateien"
+
+#: crates/app/src/app.rs:1742
+msgid "Folder “{}” (sent as a zip)"
+msgstr "Ordner „{}“ (wird als Zip gesendet)"
+
+#: crates/app/src/app.rs:1744
+msgid "“{}”, {}"
+msgstr "„{}“, {}"
+
+#: crates/app/src/app.rs:1746
+msgid "{}, {} (sent as a zip)"
+msgstr "{}, {} (werden als Zip gesendet)"
+
+#: crates/app/src/app.rs:1749
+msgid "Send"
+msgstr "Senden"
+
+#: crates/app/src/app.rs:1763
+msgid "Send text"
+msgstr "Text senden"
+
+#: crates/app/src/app.rs:1764
+msgid "Text"
+msgstr "Text"
+
+#: crates/app/src/app.rs:1769
+msgid "Text from the clipboard, {} characters"
+msgstr "Text aus der Zwischenablage, {} Zeichen"
+
+#: crates/app/src/app.rs:1783
+msgid "A transfer is already running."
+msgstr "Es läuft schon eine Übertragung."
+
+#: crates/app/src/app.rs:1788
+msgid "Connecting to the server …"
+msgstr "Verbinde mit dem Server …"
+
+#: crates/app/src/app.rs:1810
+msgid "Connecting …"
+msgstr "Verbinde …"
+
+#: crates/app/src/app.rs:1816
+msgid "Sending {}"
+msgstr "Sende {}"
+
+#: crates/app/src/app.rs:1818
+msgid "Receiving"
+msgstr "Empfange"
+
+#: crates/app/src/app.rs:1820
+msgid "Receiving {}"
+msgstr "Empfange {}"
+
+#: crates/app/src/app.rs:1831
+msgid "Done"
+msgstr "Fertig"
+
+#: crates/app/src/app.rs:1832
+msgid "Copy"
+msgstr "Kopieren"
+
+#: crates/app/src/app.rs:1833
+msgid "Save as file"
+msgstr "Als Datei speichern"
+
+#: crates/app/src/app.rs:1869
+msgid "Packing the zip file … {} of {}"
+msgstr "Packe Zip-Datei … {} von {}"
+
+#: crates/app/src/app.rs:1884
+msgid "Waiting for the receiver …"
+msgstr "Warte auf den Empfänger …"
+
+#: crates/app/src/app.rs:1893
+msgid "Connected directly"
+msgstr "Direkt verbunden"
+
+#: crates/app/src/app.rs:1894
+msgid "Connected through the relay server"
+msgstr "Über den Relay-Server verbunden"
+
+#: crates/app/src/app.rs:1904
+msgid "{} of {}"
+msgstr "{} von {}"
+
+#: crates/app/src/app.rs:1942
+msgid "Sent."
+msgstr "Gesendet."
+
+#: crates/app/src/app.rs:1953
+msgid "Saved as {}"
+msgstr "Gespeichert als {}"
+
+#: crates/app/src/app.rs:1968
+msgid "Text, {} characters"
+msgstr "Text, {} Zeichen"
+
+#: crates/app/src/app.rs:1970
+msgid "Text received and copied to the clipboard."
+msgstr "Text empfangen und in die Zwischenablage kopiert."
+
+#: crates/app/src/app.rs:1972
+msgid "Text received."
+msgstr "Text empfangen."
+
+#: crates/app/src/app.rs:1983
+msgid "Cancelled."
+msgstr "Abgebrochen."
+
+#: crates/app/src/app.rs:1987
+msgid "Failed: {}"
+msgstr "Fehlgeschlagen: {}"
+
+#: crates/app/src/app.rs:2000
+msgid "Cancelling …"
+msgstr "Breche ab …"
+
+#: crates/app/src/app.rs:2008
+msgid "Copied to the clipboard"
+msgstr "In die Zwischenablage kopiert"
+
+#: crates/app/src/app.rs:2012
+msgid "no free name"
+msgstr "kein freier Name"
+
+#: crates/app/src/app.rs:2023
+msgid "Saving failed: {}"
+msgstr "Speichern fehlgeschlagen: {}"
+
+#: crates/app/src/app.rs:2038
+msgid "A transfer is already running; the shared items are ignored."
+msgstr "Es läuft schon eine Übertragung; das Geteilte wird ignoriert."
+
+#: crates/app/src/app.rs:2044
+msgid "Preparing the shared files …"
+msgstr "Geteilte Dateien werden vorbereitet …"
+
+#: crates/app/src/app.rs:2051
+msgid "The link holds no valid code."
+msgstr "Der Link enthält keinen gültigen Code."
+
+#: crates/app/src/app.rs:2055
+msgid "Not everything could be read: {}"
+msgstr "Nicht alles ließ sich lesen: {}"
+
+#: crates/app/src/app.rs:2073
+msgid "Starting the camera …"
+msgstr "Kamera startet …"
+
+#: crates/app/src/app.rs:2084
+msgid "Point the camera at the QR code of the other device."
+msgstr "Kamera auf den QR-Code des anderen Geräts richten."
+
+#: crates/app/src/app.rs:2085
+msgid "Waiting for the camera permission …"
+msgstr "Warte auf die Kamera-Berechtigung …"
+
+#: crates/app/src/app.rs:2087
+msgid "No camera permission. It can be granted in the app settings."
+msgstr "Keine Kamera-Berechtigung. Sie lässt sich in den App-Einstellungen erteilen."
+
+#: crates/app/src/app.rs:2089
+msgid "Cannot open the camera."
+msgstr "Die Kamera lässt sich nicht öffnen."
+
+#: crates/app/src/app.rs:2090
+msgid "Camera off."
+msgstr "Kamera aus."
+
+#: crates/app/src/app.rs:2127
+msgid "Not a wormhole code: {}"
+msgstr "Kein Wormhole-Code: {}"
+
+#: crates/app/src/app.rs:2170
+msgid "Key without a function (Android key code {})"
+msgstr "Taste ohne Funktion (Android-Keycode {})"
+
+#: crates/app/src/browser.rs:87
+msgid "Parent folder"
+msgstr "Übergeordneter Ordner"
+
+#: crates/app/src/browser.rs:100
+msgid "Cannot open “{}”: {}"
+msgstr "„{}“ lässt sich nicht öffnen: {}"
+
+#: crates/app/src/browser.rs:167
+msgid "Storage"
+msgstr "Speicherorte"
+
+#. Decimal separator in sizes such as 1.5 MB.
+#: crates/app/src/browser.rs:224
+msgid "."
+msgstr ","
+
+#: crates/app/src/platform/android.rs:142
+msgid "Internal storage"
+msgstr "Interner Speicher"
+
+#: crates/app/src/platform/desktop.rs:40
+msgid "Home folder"
+msgstr "Persönlicher Ordner"
+
+#: crates/app/src/platform/desktop.rs:45
+msgid "File system"
+msgstr "Dateisystem"
+
+#: crates/app/src/platform/desktop.rs:87
+msgid "There are no updates on the desktop."
+msgstr "Am Desktop gibt es keine Updates."
+
+#: crates/app/src/platform/mod.rs:24
+msgid "Download failed"
+msgstr "Download fehlgeschlagen"
+
+#: crates/app/src/platform/mod.rs:25
+msgid "Checksum mismatch"
+msgstr "Prüfsumme stimmt nicht"
+
+#: crates/app/src/platform/mod.rs:26
+msgid "Installation failed"
+msgstr "Installation fehlgeschlagen"
+
+#: crates/app/src/platform/mod.rs:27
+msgid "Installation cancelled"
+msgstr "Installation abgebrochen"
+
+#: crates/app/src/platform/mod.rs:28
+msgid "Not available"
+msgstr "Nicht verfügbar"
+
+#: crates/app/src/settings.rs:87
+msgid "The address must start with ws:// or wss://."
+msgstr "Die Adresse muss mit ws:// oder wss:// beginnen."
+
+#: crates/app/src/settings.rs:93
+msgid "The address must start with tcp://, e.g. tcp://relay.example.org:4001."
+msgstr "Die Adresse muss mit tcp:// beginnen, z. B. tcp://relay.example.org:4001."
+
+#: crates/app/src/settings.rs:109
+msgid "The server name is missing or has invalid characters."
+msgstr "Der Servername fehlt oder enthält ungültige Zeichen."
+
+#: crates/app/src/settings.rs:115
+msgid "The port must be a number from 1 to 65535."
+msgstr "Der Port muss eine Zahl von 1 bis 65535 sein."
+
+#: crates/app/src/settings.rs:116
+msgid "The port is missing, e.g. :4001 at the end."
+msgstr "Der Port fehlt, z. B. :4001 am Ende."
+
+#: crates/app/src/update.rs:42
+msgid "Stable versions"
+msgstr "Stabile Versionen"
+
+#: crates/app/src/update.rs:43
+msgid "Snapshots: every new state, untested"
+msgstr "Snapshots: jeder neue Stand, ungetestet"
+
+#: crates/app/src/update.rs:74
+msgid "version.json is invalid: {}"
+msgstr "version.json ist ungültig: {}"
+
+#: crates/app/src/update.rs:76
+msgid "version.json points to a foreign address."
+msgstr "version.json zeigt auf eine fremde Adresse."
+
+#: crates/app/src/update.rs:80
+msgid "version.json has no valid checksum."
+msgstr "version.json hat keine gültige Prüfsumme."
+
+#: crates/app/ui/app.slint:261
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: crates/app/ui/app.slint:365
+msgid "To pick files, Flexwormhole needs access to all files."
+msgstr "Für die Dateiauswahl braucht Flexwormhole Zugriff auf alle Dateien."
+
+#: crates/app/ui/app.slint:495
+msgid "Code from the other device:"
+msgstr "Code vom anderen Gerät:"
+
+#: crates/app/ui/app.slint:502
+msgid "e.g. 7-guitarist-revenge"
+msgstr "z. B. 7-guitarist-revenge"
+
+#: crates/app/ui/app.slint:510
+msgid "First the number, then the words; suggestions appear as you type."
+msgstr "Erst die Zahl, dann die Wörter; Vorschläge erscheinen beim Tippen."
+
+#: crates/app/ui/app.slint:511
+msgid "Keep typing for suggestions."
+msgstr "Weiter tippen für Vorschläge."
+
+#: crates/app/ui/app.slint:539
+msgid "Files are saved in {}"
+msgstr "Dateien werden gespeichert in {}"
+
+#: crates/app/ui/app.slint:838
+msgid "Code:"
+msgstr "Code:"
+
+#: crates/app/ui/app.slint:847
+msgid "Enter it on the other device or scan the QR code."
+msgstr "Auf dem anderen Gerät eingeben oder den QR-Code scannen."

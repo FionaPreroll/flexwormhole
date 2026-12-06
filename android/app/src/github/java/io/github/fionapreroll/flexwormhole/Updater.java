@@ -97,13 +97,13 @@ final class Updater {
             String actual = hex(digest.digest());
             if (!actual.equalsIgnoreCase(sha256.trim())) {
                 dest.delete();
-                return "Prüfsumme stimmt nicht";
+                return "Checksum mismatch";
             }
             return null;
         } catch (IOException | NoSuchAlgorithmException e) {
             Log.i(TAG, "Update download failed", e);
             dest.delete();
-            return "Download fehlgeschlagen: " + e.getMessage();
+            return "Download failed: " + e.getMessage();
         }
     }
 
@@ -154,7 +154,7 @@ final class Updater {
             return INSTALL_STARTED;
         } catch (IOException | RuntimeException e) {
             Log.w(TAG, "Update install failed", e);
-            lastStatus = "Installation fehlgeschlagen: " + e.getMessage();
+            lastStatus = "Installation failed: " + e.getMessage();
             return INSTALL_FAILED;
         }
     }
@@ -177,8 +177,8 @@ final class Updater {
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             lastStatus = status == PackageInstaller.STATUS_FAILURE_ABORTED
-                    ? "Installation abgebrochen"
-                    : "Installation fehlgeschlagen" + (msg == null ? "" : ": " + msg);
+                    ? "Installation cancelled"
+                    : "Installation failed" + (msg == null ? "" : ": " + msg);
         }
         return true;
     }

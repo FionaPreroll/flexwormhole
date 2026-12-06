@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::platform::Volume;
+use crate::tr;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -83,7 +84,7 @@ impl Browser {
                 entries.insert(
                     0,
                     Entry {
-                        name: "Übergeordneter Ordner".into(),
+                        name: tr!("Parent folder").into(),
                         path: dir.parent().map(Path::to_path_buf).unwrap_or_default(),
                         kind: Kind::Parent,
                         size: 0,
@@ -96,13 +97,20 @@ impl Browser {
                 true
             }
             Err(e) => {
-                self.error = Some(format!("„{}“ lässt sich nicht öffnen: {e}", dir.display()));
+                self.error = Some(tr!("Cannot open “{}”: {}", dir.display(), e));
                 false
             }
         }
     }
 
     /// Lists the current folder again, e.g. after access was granted.
+    /// Takes a new list of volumes (for their names after a change of
+    /// language) and lists the current place again.
+    pub fn set_volumes(&mut self, volumes: Vec<Volume>, downloads: &Path) {
+        self.volumes = volumes;
+        self.refresh(downloads);
+    }
+
     pub fn refresh(&mut self, downloads: &Path) {
         match self.location.clone() {
             Some(dir) => {
@@ -156,7 +164,7 @@ impl Browser {
 
     pub fn location_label(&self) -> String {
         match &self.location {
-            None => "Speicherorte".into(),
+            None => tr!("Storage").into(),
             Some(dir) => dir.to_string_lossy().into_owned(),
         }
     }
@@ -201,7 +209,7 @@ fn list_dir(dir: &Path) -> std::io::Result<Vec<Entry>> {
     Ok(dirs)
 }
 
-/// "1,5 MB", in German notation and powers of 1000 like Android's own UI.
+/// "1.5 MB" ("1,5 MB" in German), in powers of 1000 like Android's own UI.
 pub fn format_size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "kB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
@@ -213,7 +221,7 @@ pub fn format_size(bytes: u64) -> String {
     if unit == 0 {
         format!("{bytes} B")
     } else if value < 10.0 {
-        format!("{:.1} {}", value, UNITS[unit]).replace('.', ",")
+        format!("{:.1} {}", value, UNITS[unit]).replace('.', tr!("."))
     } else {
         format!("{:.0} {}", value, UNITS[unit])
     }
@@ -226,7 +234,7 @@ mod tests {
     fn volume(path: &Path) -> Volume {
         Volume {
             path: path.to_path_buf(),
-            label: "Intern".into(),
+            label: "Internal".into(),
             removable: false,
         }
     }
@@ -234,7 +242,7 @@ mod tests {
     #[test]
     fn sizes() {
         assert_eq!(format_size(999), "999 B");
-        assert_eq!(format_size(1_500_000), "1,5 MB");
+        assert_eq!(format_size(1_500_000), "1.5 MB");
         assert_eq!(format_size(25_000_000_000), "25 GB");
     }
 
@@ -250,12 +258,12 @@ mod tests {
         let mut b = Browser::new();
         b.show_volumes(vec![volume(root.path())], &downloads);
         let names: Vec<_> = b.entries.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(names, ["Intern", "Download"]);
+        assert_eq!(names, ["Internal", "Download"]);
 
         assert!(b.open(root.path()));
         assert!(b.open(&downloads));
         let names: Vec<_> = b.entries.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(names, ["Übergeordneter Ordner", "sub", "A.log", "b.txt"]);
+        assert_eq!(names, ["Parent folder", "sub", "A.log", "b.txt"]);
         assert_eq!(b.entries[2].detail, "2 B");
 
         assert!(b.toggle(&downloads.join("b.txt")));
