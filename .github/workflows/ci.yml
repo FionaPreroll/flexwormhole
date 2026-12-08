@@ -43,8 +43,9 @@ jobs:
       - run: cargo llvm-cov --no-report --workspace
       - run: cargo llvm-cov --no-report -p flexwormhole-app --features self-update
       - run: cargo llvm-cov report --lcov --output-path lcov.info
-      # Needs the repository secret CODECOV_TOKEN (codecov.io, repository
-      # settings). Pull requests from forks upload without it.
+      # Uploads without a token while token authentication for public
+      # repositories is off in the codecov.io settings; otherwise it needs
+      # the repository secret CODECOV_TOKEN.
       - uses: codecov/codecov-action@v7
         with:
           files: lcov.info
