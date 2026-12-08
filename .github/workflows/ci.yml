@@ -28,6 +28,28 @@ jobs:
       - run: cargo clippy -p flexwormhole-app --all-targets --features self-update -- -D warnings
       - run: cargo test -p flexwormhole-app --features self-update
 
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
+      # The same tests as in the check job, with and without the updater,
+      # merged into one report.
+      - run: cargo llvm-cov --no-report --workspace
+      - run: cargo llvm-cov --no-report -p flexwormhole-app --features self-update
+      - run: cargo llvm-cov report --lcov --output-path lcov.info
+      # Needs the repository secret CODECOV_TOKEN (codecov.io, repository
+      # settings). Pull requests from forks upload without it.
+      - uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+
   apk:
     runs-on: ubuntu-latest
     steps:

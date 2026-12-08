@@ -1,5 +1,8 @@
 # Flexwormhole
 
+[![CI](https://github.com/FionaPreroll/flexwormhole/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FionaPreroll/flexwormhole/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/FionaPreroll/flexwormhole/branch/main/graph/badge.svg)](https://codecov.io/gh/FionaPreroll/flexwormhole)
+
 Send and receive files with the [magic-wormhole](https://magic-wormhole.readthedocs.io/)
 protocol on Android, built for TV boxes that have no system file picker and
 are driven by a remote control (D-pad).
